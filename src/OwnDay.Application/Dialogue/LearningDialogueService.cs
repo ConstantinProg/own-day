@@ -101,6 +101,9 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
             naturalAction = DialogueOperationKind.Next;
         if (command is null && lesson is null && program is not null && normalized is "давай" or "let's go")
             naturalAction = DialogueOperationKind.Resume;
+        if (lesson is null && program is not null && (command ?? naturalAction) is DialogueOperationKind.Next or DialogueOperationKind.Resume &&
+            context.ResponseAfterSourceOrder > 0 && !turn.IsAfterSourceOrder(context.ResponseAfterSourceOrder))
+            return Reply(context, DialogueReplyKind.NeedBinding);
         var english = FirstGoalConsultation.InEnglish(lesson?.Theory ?? program?.Goal);
         var anotherExercise = command is null && normalized is "ещё задание" or "еще задание" or
             "ещё упражнение" or "еще упражнение" or "another exercise";
@@ -308,17 +311,18 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
                 return Reply(context, DialogueReplyKind.MustEndPractice);
             if (lesson is not null)
                 return new(context, null, "", new(DialogueReplyKind.CurrentTopicInProgress, InEnglish: english));
-            if (program.PendingDiagnosticQuestion is not { } pendingQuestion)
-                return new(context, DialogueOperationKind.Next, "");
-            return program.HasEnglishDiagnostic ? new(context, DialogueOperationKind.Diagnose, "start")
-                : DecideDiagnostic(context, turn, normalized, program, pendingQuestion, DialogueOperationKind.Next);
+            naturalAction = DialogueOperationKind.Next;
         }
         if (lesson is null && program?.HasEnglishDiagnostic == true &&
             (program.PendingDiagnosticQuestion is not null || command == DialogueOperationKind.Diagnose) &&
             command is null or DialogueOperationKind.Diagnose or DialogueOperationKind.Resume or DialogueOperationKind.Next or DialogueOperationKind.Pause or DialogueOperationKind.Cancel)
-            return new(context, DialogueOperationKind.Diagnose,
-                command == DialogueOperationKind.Resume ? "resume" : command == DialogueOperationKind.Next ? "start" :
-                command is DialogueOperationKind.Pause or DialogueOperationKind.Cancel ? "pause" : turn.Text);
+            return new(context, DialogueOperationKind.Diagnose, (command ?? naturalAction) switch
+            {
+                DialogueOperationKind.Resume => "resume",
+                DialogueOperationKind.Next => "start",
+                DialogueOperationKind.Pause or DialogueOperationKind.Cancel => "pause",
+                _ => turn.Text
+            });
 
         if (lesson is null && program is { HasSubjectDiagnostic: true })
         {
@@ -331,8 +335,9 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
             if (command is null && normalized is "начать диагностику" or "вернуться к диагностике" or "start diagnostic")
                 return new(context, DialogueOperationKind.CompleteDiagnostic, "start");
         }
-        if (lesson is null && program is { PendingDiagnosticQuestion: { } question } && command is null)
-            return DecideDiagnostic(context, turn, normalized, program, question);
+        if (lesson is null && program is { PendingDiagnosticQuestion: { } question } &&
+            command is null or DialogueOperationKind.Next or DialogueOperationKind.Resume)
+            return DecideDiagnostic(context, turn, normalized, program, question, command ?? naturalAction);
         if (anotherExercise)
             return lesson is not null and not { AcceptsAnswer: true, Choice.SolutionSeen: true } ? Recap(context, lesson)
                 : PracticeAction(context, turn, DialogueOperationKind.PracticeLastSkill);

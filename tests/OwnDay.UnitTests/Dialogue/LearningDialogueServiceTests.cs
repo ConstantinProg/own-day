@@ -186,15 +186,41 @@ public sealed class LearningDialogueServiceTests
     }
 
     [Theory]
-    [InlineData(false, DialogueOperationKind.CompleteDiagnostic, "skip")]
-    [InlineData(true, DialogueOperationKind.Diagnose, "start")]
-    public async Task Decide_NextTopicDuringDiagnostic_UsesDiagnosticNavigation(bool english, DialogueOperationKind expected, string arguments)
+    [InlineData("дальше", null)]
+    [InlineData("", DialogueOperationKind.Next)]
+    [InlineData("Продолжим", null)]
+    public async Task Decide_LateNavigationAfterFinishedPractice_LeavesRouteAtTheCompletedAnswer(string text, DialogueOperationKind? command)
+    {
+        var context = DialogueContext.Create(Owner, null, Now);
+        context.AdvanceResponseBoundary(10);
+        var program = new DialogueProgramSnapshot(Guid.NewGuid(), "Understand markets", "Markets", 1,
+            PracticeStatus: LearningPracticeStatus.Completed);
+        var resolver = new Resolver(LearningIntent.Next);
+        var turn = new DialogueTurn(Guid.NewGuid(), Owner, command, text, null, context.PromptId, Now, Now, SourceOrder: 9);
+
+        var decision = await new LearningDialogueService(new Store { Context = context }, resolver)
+            .DecideAsync(turn, null, program, Stamp, default);
+
+        Assert.Null(decision.Execute);
+        Assert.Equal(DialogueReplyKind.NeedBinding, decision.Reply?.Kind);
+        Assert.Equal(0, resolver.Calls);
+    }
+
+    [Theory]
+    [InlineData(false, "next topic", null, DialogueOperationKind.CompleteDiagnostic, "skip")]
+    [InlineData(true, "next topic", null, DialogueOperationKind.Diagnose, "start")]
+    [InlineData(false, "дальше", null, DialogueOperationKind.CompleteDiagnostic, "skip")]
+    [InlineData(true, "next", null, DialogueOperationKind.Diagnose, "start")]
+    [InlineData(false, "", DialogueOperationKind.Next, DialogueOperationKind.CompleteDiagnostic, "skip")]
+    [InlineData(true, "", DialogueOperationKind.Next, DialogueOperationKind.Diagnose, "start")]
+    public async Task Decide_NextDuringDiagnostic_UsesDiagnosticNavigation(bool english, string text, DialogueOperationKind? command,
+        DialogueOperationKind expected, string arguments)
     {
         var context = DialogueContext.Create(Owner, null, Now);
         var program = new DialogueProgramSnapshot(Guid.NewGuid(), "Understand markets", "Markets", 1,
             HasEnglishDiagnostic: english, PendingDiagnosticQuestion: "How are prices determined?", HasSubjectDiagnostic: !english);
         var resolver = new Resolver(LearningIntent.Answer);
-        var turn = new DialogueTurn(Guid.NewGuid(), Owner, null, "next topic", null, context.PromptId, Now, Now, SourceOrder: 2);
+        var turn = new DialogueTurn(Guid.NewGuid(), Owner, command, text, null, context.PromptId, Now, Now, SourceOrder: 2);
 
         var decision = await new LearningDialogueService(new Store { Context = context }, resolver)
             .DecideAsync(turn, null, program, Stamp, default);
