@@ -25,6 +25,16 @@ public sealed class TelegramLearningPresenterTests
         Assert.Contains(TelegramProgressPresenter.Render(report), message => message.Contains(expected, StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Render_UnconfirmedGoalAssessment_GivesAnExplicitRetryCommand(bool russian)
+    {
+        var result = new LearningResult.Assessment("Feedback") { GoalConfirmed = false, InRussian = russian };
+
+        Assert.Contains("/learn_next", Assert.Single(TelegramLearningPresenter.Render(result)).Text);
+    }
+
     [Fact]
     public void Render_LongChoiceOptions_KeepsCompleteTextAndDistinctSpokenButtons()
     {

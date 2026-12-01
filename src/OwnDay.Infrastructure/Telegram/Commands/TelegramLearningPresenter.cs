@@ -133,8 +133,8 @@ public static class TelegramLearningPresenter
         var goal = assessment.GoalConfirmed switch
         {
             true => russian ? "\nПрактическая цель подтверждена." : "\nYour practical goal has been confirmed.",
-            false => russian ? "\nЦель пока не подтверждена. Напишите «Дальше», чтобы попробовать новую итоговую задачу."
-                : "\nYour goal is still awaiting confirmation. Write “next” to try a fresh final task.",
+            false => russian ? "\nЦель пока не подтверждена. Введите /learn_next, чтобы попробовать новую итоговую задачу."
+                : "\nYour goal is still awaiting confirmation. Use /learn_next to try a fresh final task.",
             null => ""
         };
         return verdict + "\n" + assessment.Feedback + assistance + goal + next + review;
