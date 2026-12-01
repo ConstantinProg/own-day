@@ -33,7 +33,7 @@ public sealed partial class DialogueContext
     public void RecordExperience(string value, DateTimeOffset now, long sourceOrder)
     {
         ValidateConsultationDetail(value, 500);
-        if (Consultation!.PracticalUse is null || Consultation.Experience is not null)
+        if (Consultation!.Experience is not null)
             throw new InvalidOperationException("Experience is not expected.");
         Consultation = Consultation with { Experience = value };
         RestoreConsultation(now, sourceOrder);

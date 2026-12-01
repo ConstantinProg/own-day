@@ -31,6 +31,8 @@ public sealed class FirstGoalConsultationTests
     [Theory]
     [InlineData("I want to learn TypeScript so I can read frontend code", "read frontend code", null)]
     [InlineData("I want to learn TypeScript\nApplication: Read frontend code\nExperience: C# developer", "Read frontend code", "C# developer")]
+    [InlineData("I want to learn TypeScript\nApplication: Read frontend code", "Read frontend code", null)]
+    [InlineData("I want to learn TypeScript so I can read frontend code\nExperience: C# developer", "read frontend code", "C# developer")]
     public async Task DecideAsync_GoalAlreadyContainsDetails_ResumesFromTheFirstMissingField(string goal, string purpose, string? experience)
     {
         var context = DialogueContext.Create(Owner, null, Now);
@@ -43,6 +45,25 @@ public sealed class FirstGoalConsultationTests
         Assert.Equal(experience, context.Consultation.Experience);
         if (experience is null) Assert.Equal(DialogueReplyKind.AskExperience, decision.Reply?.Kind);
         else Assert.Equal(purpose, decision.Creation?.PracticalUse);
+    }
+
+    [Fact]
+    public async Task DecideAsync_ExperienceBeforePurpose_AsksOnlyForTheMissingPurpose()
+    {
+        var context = DialogueContext.Create(Owner, null, Now);
+        var resolver = new UnexpectedResolver();
+        var first = await FirstGoalConsultation.DecideAsync(context, Turn() with
+        {
+            Text = "I want to learn TypeScript\nExperience: C# developer",
+            SourceOrder = 1
+        }, resolver, default);
+        Assert.Equal(DialogueReplyKind.AskPracticalUse, first.Reply?.Kind);
+
+        var second = await FirstGoalConsultation.DecideAsync(context,
+            Turn() with { Text = "Read API clients", ReceiptPromptId = context.PromptId }, resolver, default);
+
+        Assert.Equal("Read API clients", second.Creation?.PracticalUse);
+        Assert.Contains("C# developer", second.Creation?.Experience);
     }
 
     [Fact]

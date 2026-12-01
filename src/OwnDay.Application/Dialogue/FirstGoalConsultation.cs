@@ -46,15 +46,14 @@ public static class FirstGoalConsultation
             context.BeginConsultation(turn.RequestId, text, turn.Now, turn.SourceOrder, practicalUseDefinesCriterion: true);
             var newline = text.IndexOf('\n');
             var details = newline >= 0 ? text[(newline + 1)..] : "";
-            var statedUse = LearnerExperience.ReadPracticalUse(details);
+            var (statedUse, experience) = LearnerExperience.ReadConsultationDetails(details);
             var purpose = statedUse ?? ReadPurposeClause(newline >= 0 ? text[..newline] : text);
+            if (!string.IsNullOrWhiteSpace(experience))
+                context.RecordExperience(experience, turn.Now, turn.SourceOrder);
             if (purpose is not { Length: >= 2 and <= MaxPracticalUseLength })
                 return Reply(context, DialogueReplyKind.AskPracticalUse);
             context.RecordPracticalUse(purpose, turn.Now, turn.SourceOrder);
-            var experience = statedUse is null ? "" : LearnerExperience.ReadSelfReport(details);
-            if (string.IsNullOrWhiteSpace(experience)) return Reply(context, DialogueReplyKind.AskExperience);
-            context.RecordExperience(experience, turn.Now, turn.SourceOrder);
-            return Create(context);
+            return context.Consultation!.Experience is null ? Reply(context, DialogueReplyKind.AskExperience) : Create(context);
         }
 
         if (context.Consultation.Version != 1) return Reply(context, DialogueReplyKind.Unavailable);

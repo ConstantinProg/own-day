@@ -8,6 +8,25 @@ internal static class LearnerExperience
         "с нуля" or "начинаю с нуля" or "начинающий" or "новичок" or "нет опыта" or "beginner" or "no experience" or
         "starting from scratch" or "i'm starting from scratch";
 
+    public static (string? PracticalUse, string? Experience) ReadConsultationDetails(string text)
+    {
+        var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return (ReadLabeledValue(lines, _practicalUseLabels), ReadLabeledValue(lines, _experienceLabels));
+    }
+
+    private static string? ReadLabeledValue(string[] lines, string[] labels)
+    {
+        foreach (var line in lines.Reverse())
+        {
+            foreach (var label in labels)
+            {
+                if (line.Length > label.Length && line.StartsWith(label, StringComparison.OrdinalIgnoreCase))
+                    return line[label.Length..].Trim();
+            }
+        }
+        return null;
+    }
+
     public static string ReadSelfReport(string experience)
     {
         // Existing programs store either a raw self-report or the last line of a consultation summary.
