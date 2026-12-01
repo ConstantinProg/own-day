@@ -29,7 +29,7 @@ public sealed partial class PostgresLearningProviderTests
         var (theory, theoryButtons) = await LearningMessageAsync(1);
         Assert.Contains("Рассмотрим условный пример.", theory);
         Assert.DoesNotContain(ChoiceMaterial(ChoiceFormat.SingleChoice).Question, theory);
-        Assert.Equal(["Практика", "Подробнее", "Пример"], theoryButtons.Select(button => button.Text));
+        Assert.Equal(["К упражнению", "Подробнее", "Пример"], theoryButtons.Select(button => button.Text));
 
         await PostChoiceCallbackAsync(client, 2, theoryButtons[0].CallbackData!);
         await DrainChoiceRequestsAsync(host.Services, 1);

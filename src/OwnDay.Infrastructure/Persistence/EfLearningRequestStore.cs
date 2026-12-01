@@ -203,7 +203,8 @@ public sealed class EfLearningRequestStore(OwnDayDbContext db, DiagnosticJournal
     }
 
     private void WriteReply(TelegramOutboxMessage message, string code) =>
-        journal?.Write("outbox", code, entity: message.Id, detail: () => new
+        journal?.Write("outbox", code, new(Kind: message.EditMessageId is null ? "send_message" :
+            message.ReplyMarkupJson is null ? "remove_keyboard" : "edit_keyboard"), entity: message.Id, detail: () => new
         {
             text = diagnosticText?.Filter(message.Text),
             keyboard = diagnosticText?.Keyboard(message.ReplyMarkupJson)

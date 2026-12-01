@@ -91,7 +91,7 @@ public sealed partial class PostgresLearningProviderTests
         var requestId = await saved.Set<LearningRequest>().Where(request => request.SourceUpdateId == 3).Select(request => request.Id).SingleAsync();
         var replies = await saved.TelegramOutboxMessages.Where(message => message.LearningRequestId == requestId).ToListAsync();
         Assert.Contains(replies, message => message.Text == "Recovered explanation");
-        Assert.Single(replies, message => message.EditMessageId == 1 && message.ReplyMarkupJson is null);
+        Assert.Empty(Assert.Single(replies, message => message.EditMessageId == 1 && message.ReplyMarkupJson is null).Text);
     }
 
     [Fact]

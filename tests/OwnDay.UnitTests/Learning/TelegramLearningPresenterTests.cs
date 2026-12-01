@@ -1,12 +1,40 @@
+using System.Text.Json;
+using Microsoft.Extensions.Options;
 using OwnDay.Application.Learning;
 using OwnDay.Domain.Learning;
+using OwnDay.Infrastructure.Telegram.Actions;
 using OwnDay.Infrastructure.Telegram.Commands;
+using OwnDay.Infrastructure.Telegram.Configuration;
+using Telegram.Bot.Types.ReplyMarkups;
 using Xunit;
 
 namespace OwnDay.UnitTests.Learning;
 
 public sealed class TelegramLearningPresenterTests
 {
+    [Fact]
+    public void Render_LongChoiceOptions_KeepsCompleteTextAndDistinctSpokenButtons()
+    {
+        var first = new string('a', 100);
+        var second = new string('b', 100);
+        var prompt = new ChoicePrompt(Guid.NewGuid(), 1, 1, ChoiceFormat.MultipleChoice, "Choose the valid explanations.",
+            [new(1, first), new(2, second)], [1], InRussian: false);
+        var reply = Assert.Single(TelegramLearningPresenter.Render(new LearningResult.ChoiceReply("", prompt)));
+        var keyboard = new TelegramActionKeyboard(new TelegramActionCodec(Options.Create(new TelegramOptions
+        {
+            BotToken = "1:test",
+            CallbackSigningKey = Convert.ToBase64String(new byte[32])
+        })));
+        var rendered = keyboard.Render(reply, 1, 1, DateTimeOffset.UnixEpoch, null);
+
+        Assert.Contains("A. " + first, rendered.Text);
+        Assert.Contains("B. " + second, rendered.Text);
+        var markup = JsonSerializer.Deserialize<InlineKeyboardMarkup>(Assert.IsType<string>(rendered.ReplyMarkupJson));
+        Assert.NotNull(markup);
+        Assert.Equal(["A. Option — selected", "B. Option — not selected", "Submit"],
+            markup.InlineKeyboard.Select(row => Assert.Single(row).Text));
+    }
+
     [Fact]
     public void Render_ChoicePromptAndPlainReplyWithSameText_RendersOnceAndRequiresPromptForChoices()
     {

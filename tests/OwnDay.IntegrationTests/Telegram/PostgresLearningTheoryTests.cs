@@ -188,7 +188,7 @@ public sealed partial class PostgresLearningProviderTests
                 Assert.DoesNotContain(replies, reply => reply.Text.Contains(question, StringComparison.Ordinal));
                 var keyboard = JsonSerializer.Deserialize<InlineKeyboardMarkup>(replies.Last(reply => reply.ReplyMarkupJson != null).ReplyMarkupJson!)!;
                 var buttons = keyboard.InlineKeyboard.Select(Assert.Single).ToArray();
-                Assert.Equal(["Практика", "Подробнее", "Пример"], buttons.Select(button => button.Text));
+                Assert.Equal(["К упражнению", "Подробнее", "Пример"], buttons.Select(button => button.Text));
                 var button = buttons[0];
                 callback = button.CallbackData!;
             }

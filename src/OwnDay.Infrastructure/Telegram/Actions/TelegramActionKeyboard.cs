@@ -10,6 +10,8 @@ namespace OwnDay.Infrastructure.Telegram.Actions;
 
 public sealed class TelegramActionKeyboard(TelegramActionCodec codec)
 {
+    private const int MaxOptionButtonTextLength = 56;
+
     internal TelegramLearningReply RenderConfirmation(string text, string label, TesterModeConfirmation confirmation, long userId)
     {
         var button = InlineKeyboardButton.WithCallbackData(label, codec.Encode(confirmation, userId, userId));
@@ -57,7 +59,9 @@ public sealed class TelegramActionKeyboard(TelegramActionCodec codec)
             var index = 0;
             while (prompt.Options[index].Id != action.Option) index++;
             var labels = russian ? ChoicePrompt.CyrillicLabels : ChoicePrompt.LatinLabels;
-            var label = $"{labels[index]}. {LearningService.ChoiceLabel(prompt.Options[index], prompt.Format, russian)}";
+            var option = LearningService.ChoiceLabel(prompt.Options[index], prompt.Format, russian);
+            if (option.Length > MaxOptionButtonTextLength) option = russian ? "Вариант" : "Option";
+            var label = $"{labels[index]}. {option}";
             if (action.Kind == LearningActionKind.ToggleChoice)
                 label += prompt.Draft.Contains(action.Option)
                     ? russian ? " — выбрано" : " — selected"
@@ -78,7 +82,7 @@ public sealed class TelegramActionKeyboard(TelegramActionCodec codec)
         {
             LearningActionKind.SubmitChoice => ("Ответить", "Submit"),
             LearningActionKind.Continue or LearningActionKind.ClarifyContinue => ("Продолжить", "Continue"),
-            LearningActionKind.Next when exercisePending => ("Практика", "Start exercise"),
+            LearningActionKind.Next when exercisePending => ("К упражнению", "Start exercise"),
             LearningActionKind.Next => ("Дальше", "Next"),
             LearningActionKind.Hint or LearningActionKind.DiagnosisHelp => ("Подсказка", "Hint"),
             LearningActionKind.Solution => ("Показать решение", "Show solution"),
