@@ -27,10 +27,10 @@ public interface ITeachingPlanner
 public static class AdaptiveTeaching
 {
     internal static bool NeedsOpenCheck(LearningEvidence? evidence) => evidence?.ChoiceEvidence is not null ||
+        evidence is { Content.StructuredRubric.Kind: ExerciseEvidenceKind.Recognition, RubricEvidence: not null } ||
         evidence is { Content.Id: LearningContent.GeneratedExerciseId,
             Content.StructuredRubric.Version: ExerciseRubric.QuestionScopedVersion, RubricEvidence: not null } &&
-        (evidence.Content.StructuredRubric.Kind == ExerciseEvidenceKind.Recognition ||
-            !evidence.EffectiveCorrect || evidence.Assistance == AnswerAssistance.Assisted);
+        (!evidence.EffectiveCorrect || evidence.Assistance == AnswerAssistance.Assisted);
 
     internal static bool IsValidFollowUp(LessonMaterial material, IEnumerable<string> previousQuestions, ExerciseEvidenceKind requiredKind)
     {

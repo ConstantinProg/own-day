@@ -202,8 +202,11 @@ exercise. It has the same user lock, provider admission and replay checks. The
 `AllowLearningAnswerContinuation` migration permits this step at ordinal 2.
 If the optional generation fails or its outcome is unknown, the worker commits
 the assessed answer and offers an explicit retry for the next exercise. Before
-rolling back the application, drain requests with this step using a compatible
-worker and keep the additive schema. Completed requests retain their provider
+upgrading to the worker that advances route answers through the curriculum, pause
+Learning acceptance and drain accepted requests with the previous worker. An
+already prepared follow-up can have a different generation fingerprint under the
+new route policy. Before rollback, drain with the current compatible worker and
+keep the additive schema. Completed requests retain their provider
 steps and attempt history. The schema downgrade is available only when no
 steps with ordinal 2 exist.
 

@@ -177,6 +177,7 @@ public sealed partial class PostgresLearningProviderTests
         Assert.True(evidence.AssessedCorrect);
         Assert.Null(evidence.DeterministicIsCorrect);
         Assert.Equal(ExerciseEvidenceKind.Recognition, evidence.Content!.StructuredRubric!.Kind);
+        Assert.True(lesson.RecognitionOnly);
         Assert.Equal(SkillMastery.Developing, LearnerSkillState.Evaluate([evidence]).Mastery);
         Assert.Equal(answer, evidence.RubricEvidence!.Evaluation.InitialAnswer);
         if (previousAssessment) Assert.Equal(3, evidence.RubricEvidence.Evaluation.InitialAssessment!.Criteria.Length);
@@ -193,6 +194,7 @@ public sealed partial class PostgresLearningProviderTests
         Assert.All(lessons, item => Assert.Equal(LessonStatus.Completed, item.Status));
         Assert.All(lessons, item => Assert.Equal(lesson.SkillId, item.SkillId));
         Assert.Contains(lessons, item => item.Question == nextQuestion);
+        Assert.All(lessons, item => Assert.Equal(lesson.ProgramId, item.ProgramId));
         var history = await db.Set<LearningEvidence>().AsNoTracking().ToListAsync();
         Assert.Equal(2, history.Count);
         Assert.Equal(SkillMastery.Developing, LearnerSkillState.Evaluate(history).Mastery);

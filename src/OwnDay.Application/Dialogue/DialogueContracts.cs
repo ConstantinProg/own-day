@@ -75,7 +75,8 @@ public enum DialogueReplyKind
     ConfirmProgramSelection, ConfirmProgramCreation, ConfirmGoalIntent,
     AskGoal, AskPracticalUse, AskExperience, ConsultationRetry, ConsultationUnavailable, FirstProgramReady, ConsultationPaused, MustEndPractice,
     AskNewGoal, ConfirmProgramSwitch, ConfirmGoalSwitch, GoalChanged, DiagnosticOffer, DiagnosticQuestion, AskRelevantExperience,
-    SessionEnded, ConfirmRouteEdit, RouteEditHelp, ConfirmGoalUpdate, ChooseMatchingProgram, ExerciseCriteria, ClarifyPracticalUse
+    SessionEnded, ConfirmRouteEdit, RouteEditHelp, ConfirmGoalUpdate, ChooseMatchingProgram, ExerciseCriteria, ClarifyPracticalUse,
+    CurrentTopicInProgress
 }
 public sealed record DialogueReply(DialogueReplyKind Kind, IReadOnlyList<string>? Values = null, bool InEnglish = false,
     LearningResult.Session? Recap = null, IReadOnlyList<DialogueProgramReference>? ProgramChoices = null);

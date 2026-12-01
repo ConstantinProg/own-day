@@ -877,11 +877,11 @@ public sealed partial class PostgresLearningProviderTests
         Host(probe, worker: false, publicIngress: true).WithWebHostBuilder(builder => builder.ConfigureServices(services =>
             services.Replace(ServiceDescriptor.Singleton<ITelegramCallbackResponder>(acknowledgements))));
 
-    private async Task<Guid> SeedChoiceProgramAsync(string experience = "Начинаю")
+    private async Task<Guid> SeedChoiceProgramAsync(string experience = "Начинаю", IReadOnlyList<CurriculumTopic>? topics = null)
     {
         await using var seed = Open();
         var program = LearningProgram.Create(_user, "Понять сложение", experience, null, "Математика",
-            [new("sum", "Сложение", [])], null);
+            topics ?? [new("sum", "Сложение", [])], null);
         seed.AddRange(program, LearningContext.Create(program));
         await seed.SaveChangesAsync();
         return program.Id;

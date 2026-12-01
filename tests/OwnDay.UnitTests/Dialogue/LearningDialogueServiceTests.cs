@@ -136,7 +136,10 @@ public sealed class LearningDialogueServiceTests
     [InlineData("Продолжим", true)]
     [InlineData("Continue", true)]
     [InlineData("Продолжим", false)]
-    public async Task Decide_ContinueDuringTheory_OpensOnlyTheBoundExercise(string input, bool bound)
+    [InlineData("Продолжим", true, LearningPracticeStatus.Running)]
+    [InlineData("Продолжим", false, LearningPracticeStatus.Running)]
+    public async Task Decide_ContinueDuringTheory_OpensOnlyTheBoundExercise(string input, bool bound,
+        LearningPracticeStatus? practice = null)
     {
         var program = LearningProgram.Create(Owner, "Understand markets", "Beginner", null, "Markets",
             [new("roles", "Roles", [])], null);
@@ -145,7 +148,7 @@ public sealed class LearningDialogueServiceTests
         lesson.PresentTheoryFirst();
         var context = DialogueContext.Create(Owner, lesson, Now);
         var resolver = new Resolver(LearningIntent.Ambiguous);
-        var snapshot = new DialogueProgramSnapshot(program.Id, program.Goal, program.Discipline, 1);
+        var snapshot = new DialogueProgramSnapshot(program.Id, program.Goal, program.Discipline, 1, PracticeStatus: practice);
         var turn = new DialogueTurn(Guid.NewGuid(), Owner, null, input, lesson.Id, bound ? context.PromptId : Guid.NewGuid(), Now, Now);
 
         var decision = await new LearningDialogueService(new Store { Context = context }, resolver)
@@ -154,6 +157,30 @@ public sealed class LearningDialogueServiceTests
         Assert.Equal(bound ? DialogueOperationKind.Next : null, decision.Execute);
         Assert.True(lesson.ExercisePending);
         Assert.Equal(0, resolver.Calls);
+    }
+
+    [Theory]
+    [InlineData("следущая тема", true, null, null, DialogueReplyKind.CurrentTopicInProgress)]
+    [InlineData("next topic", false, null, DialogueOperationKind.Next, null)]
+    [InlineData("дальше", false, LearningPracticeStatus.Completed, DialogueOperationKind.Next, null)]
+    [InlineData("дальше", false, LearningPracticeStatus.Stopped, DialogueOperationKind.Next, null)]
+    [InlineData("пропустить упражнение", true, null, null, DialogueReplyKind.ConfirmFinish)]
+    public async Task Decide_RouteNavigation_RespectsAnOpenExerciseAndEndedPractice(string input, bool hasLesson,
+        LearningPracticeStatus? practice, DialogueOperationKind? expected, DialogueReplyKind? reply)
+    {
+        var lesson = hasLesson ? Lesson.Start(Owner, "Roles", "Theory", "Who submits the order?") : null;
+        var context = DialogueContext.Create(Owner, lesson, Now);
+        var resolver = new Resolver(LearningIntent.Ambiguous);
+        var program = new DialogueProgramSnapshot(Guid.NewGuid(), "Understand markets", "Markets", 1, PracticeStatus: practice);
+        var turn = new DialogueTurn(Guid.NewGuid(), Owner, null, input, lesson?.Id, context.PromptId, Now, Now, SourceOrder: 2);
+
+        var decision = await new LearningDialogueService(new Store { Context = context }, resolver)
+            .DecideAsync(turn, lesson, program, Stamp, default);
+
+        Assert.Equal(expected, decision.Execute);
+        Assert.Equal(reply, decision.Reply?.Kind);
+        Assert.Equal(0, resolver.Calls);
+        Assert.Null(lesson?.Answer);
     }
 
     private sealed record Dataset(string Version, Scenario[] Scenarios);

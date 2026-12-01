@@ -163,7 +163,7 @@ public sealed partial class Lesson
         var referenceCandidate = prior is { AwaitingCorrection: false, Clarification: not null }
             ? prior.ClarificationAnswer ?? prior.InitialAnswer : answer;
         CommitAssessment(answer, feedback, correct, referenceCandidate);
-        RecognitionOnly = rubric is { Version: ExerciseRubric.QuestionScopedVersion, Kind: ExerciseEvidenceKind.Recognition };
+        RecognitionOnly = rubric.Kind == ExerciseEvidenceKind.Recognition;
         if (unclear is not null)
         {
             AssessmentStatus = AnswerAssessmentStatus.Inconclusive;

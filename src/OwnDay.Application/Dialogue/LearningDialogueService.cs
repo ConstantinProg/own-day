@@ -299,6 +299,14 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
                 return PracticeAction(context, turn, practiceAction);
         }
 
+        if (command is null && program is not null && normalized.TrimEnd('?') is "следующая тема" or "следущая тема" or "next topic")
+        {
+            if (!turn.IsAfterSourceOrder(context.ResponseAfterSourceOrder)) return Reply(context, DialogueReplyKind.NeedBinding);
+            if (program.PracticeStatus is LearningPracticeStatus.Running or LearningPracticeStatus.Paused)
+                return Reply(context, DialogueReplyKind.MustEndPractice);
+            return lesson is null ? new(context, DialogueOperationKind.Next, "")
+                : new(context, null, "", new(DialogueReplyKind.CurrentTopicInProgress, InEnglish: english));
+        }
         if (lesson is null && program?.HasEnglishDiagnostic == true &&
             (program.PendingDiagnosticQuestion is not null || command == DialogueOperationKind.Diagnose) &&
             command is null or DialogueOperationKind.Diagnose or DialogueOperationKind.Resume or DialogueOperationKind.Next or DialogueOperationKind.Pause or DialogueOperationKind.Cancel)
@@ -601,9 +609,11 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
     private static DialogueOperationKind? PracticeNavigation(LearningPracticeStatus? status, DialogueOperationKind? action, Lesson? lesson) =>
         (status, action) switch
         {
-            (not null, DialogueOperationKind.Next) when lesson?.ExercisePending != true => DialogueOperationKind.NextPractice,
+            (LearningPracticeStatus.Running or LearningPracticeStatus.Paused, DialogueOperationKind.Next)
+                when lesson?.ExercisePending != true => DialogueOperationKind.NextPractice,
             (LearningPracticeStatus.Running or LearningPracticeStatus.Paused, DialogueOperationKind.Pause) => DialogueOperationKind.PausePractice,
-            (LearningPracticeStatus.Running or LearningPracticeStatus.Paused, DialogueOperationKind.Resume) => DialogueOperationKind.ResumePractice,
+            (LearningPracticeStatus.Running or LearningPracticeStatus.Paused, DialogueOperationKind.Resume)
+                when lesson is not { ExercisePending: true, Status: LessonStatus.AwaitingAnswer } => DialogueOperationKind.ResumePractice,
             _ => null
         };
 
@@ -645,7 +655,8 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
         if (text is "продолжим" or "продолжить" or "давай продолжим" or "resume" or "continue") return DialogueOperationKind.Resume;
         if (text is "прогресс" or "мой прогресс" or "покажи прогресс" or "progress") return DialogueOperationKind.Progress;
         if (text is "дальше" or "следующее упражнение" or "next") return DialogueOperationKind.Next;
-        if (text is "завершить упражнение" or "закончу занятие" or "finish") return DialogueOperationKind.Finish;
+        if (text is "завершить упражнение" or "пропустить упражнение" or "закончу занятие" or "finish" or "skip exercise")
+            return DialogueOperationKind.Finish;
         if (text is "покажи решение" or "покажи полное решение" or "дай полный ответ" or "покажи правильный ответ" or
             "дай правильный ответ" or "show the solution" or "show the correct answer" or "give me the answer")
             return DialogueOperationKind.RevealSolution;

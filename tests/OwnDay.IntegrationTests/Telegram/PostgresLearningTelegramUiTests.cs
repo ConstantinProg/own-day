@@ -70,13 +70,14 @@ public sealed partial class PostgresLearningProviderTests
     [Fact]
     public async Task Post_FreeTextAnswer_StartsNewExerciseAfterThreeProviderSteps()
     {
-        await SeedChoiceProgramAsync();
+        await SeedChoiceProgramAsync(topics: [new("sum", "Сложение", []), new("sub", "Вычитание", ["sum"])]);
         const string firstQuestion = "Почему сумма двух отрицательных чисел отрицательна?";
-        const string nextQuestion = "Долг 7 рублей вырос на 4 рубля. Почему новый баланс равен −11?";
+        const string nextTheory = "Вычитание позволяет сравнить два числа.";
+        const string nextQuestion = "Как найти разницу между двумя остатками?";
         var probe = new Probe("")
         {
-            Generate = request => request.PreviousQuestions is null ? OpenChoiceFollowUp(ExerciseEvidenceKind.Understanding, firstQuestion)
-                : OpenChoiceFollowUp(ExerciseEvidenceKind.Understanding, nextQuestion),
+            Generate = request => request.Topic == "Сложение" ? OpenChoiceFollowUp(ExerciseEvidenceKind.Understanding, firstQuestion)
+                : new(nextTheory, nextQuestion),
             Assessment = (_, _) => new("Оба слагаемых уменьшают сумму.", true)
             {
                 Rubric = new([new("sum", RubricCriterionResult.Met, "Верно объяснено направление изменения.")])
@@ -93,13 +94,16 @@ public sealed partial class PostgresLearningProviderTests
 
         var (feedback, _) = await LearningMessageAsync(3);
         Assert.Contains("Верно, упражнение зачтено.", feedback);
-        Assert.Contains(nextQuestion, feedback);
+        Assert.Contains(nextTheory, feedback);
+        Assert.DoesNotContain(nextQuestion, feedback);
         await using var db = Open();
         var requestId = await db.Set<LearningRequest>().Where(request => request.SourceUpdateId == 3).Select(request => request.Id).SingleAsync();
         var steps = await db.Set<LearningProviderStep>().Where(step => step.RequestId == requestId)
             .OrderBy(step => step.Ordinal).Select(step => step.Kind).ToArrayAsync();
         Assert.Equal(["intent", "assess", LearningProviderSession.ContinuationStep], steps);
-        Assert.Equal(nextQuestion, (await db.Set<Lesson>().SingleAsync(lesson => lesson.Status == LessonStatus.AwaitingAnswer)).Question);
+        var active = await db.Set<Lesson>().SingleAsync(lesson => lesson.Status == LessonStatus.AwaitingAnswer);
+        Assert.Equal(nextQuestion, active.Question);
+        Assert.Equal("sub", active.TopicCode);
         Assert.Single(await db.Set<LearningEvidence>().ToListAsync());
     }
 

@@ -51,8 +51,7 @@ public sealed partial class PostgresLearningProviderTests
             }
             await SendEnglishAsync(client, 10, "Готов снова заниматься");
             await SendEnglishAsync(client, 11, "A second answer.");
-            await SendEnglishAsync(client, 12, "дальше");
-            using var duplicate = await PostPublicAsync(client, 12, "дальше");
+            using var duplicate = await PostPublicAsync(client, 11, "A second answer.");
             duplicate.EnsureSuccessStatusCode();
         }
         await using var result = Open();
