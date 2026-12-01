@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using OwnDay.Application.Learning;
+using OwnDay.Domain;
 using OwnDay.Domain.Learning;
 using OwnDay.Infrastructure.Telegram.Actions;
 using OwnDay.Infrastructure.Telegram.Commands;
@@ -12,6 +13,18 @@ namespace OwnDay.UnitTests.Learning;
 
 public sealed class TelegramLearningPresenterTests
 {
+    [Theory]
+    [InlineData(true, "Practical goal: final assessment available via /learn_next.")]
+    [InlineData(false, "Practical goal: select this program to open its final assessment.")]
+    public void Render_AvailableGoalAssessment_ExplainsSelectedProgramScope(bool selected, string expected)
+    {
+        var program = LearningProgram.Create(new UserId(1), "Learn TypeScript", "C# experience", null, "TypeScript",
+            [new("types", "Union types", [])], null, "Handle both branches of a union.");
+        var report = new LearningProgress(program, selected, null, [], 1, false) { GoalAssessment = GoalAssessmentStatus.Available };
+
+        Assert.Contains(TelegramProgressPresenter.Render(report), message => message.Contains(expected, StringComparison.Ordinal));
+    }
+
     [Fact]
     public void Render_LongChoiceOptions_KeepsCompleteTextAndDistinctSpokenButtons()
     {

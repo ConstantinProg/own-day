@@ -13,7 +13,8 @@ public static class TelegramProgressPresenter
         var goalStatus = report.GoalAssessment switch
         {
             GoalAssessmentStatus.Confirmed => "confirmed by the final assessment",
-            GoalAssessmentStatus.Available => "final assessment available via /learn_next",
+            GoalAssessmentStatus.Available => report.Selected ? "final assessment available via /learn_next"
+                : "select this program to open its final assessment",
             _ => "awaiting direct verification"
         };
         var entries = new List<string>
