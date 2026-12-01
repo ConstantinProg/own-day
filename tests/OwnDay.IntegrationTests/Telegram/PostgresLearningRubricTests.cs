@@ -244,7 +244,7 @@ public sealed partial class PostgresLearningProviderTests
             Material = QuestionScopedMaterial(ExerciseEvidenceKind.Understanding, new("role", first), new("order", second)),
             Assessment = (lesson, reply) =>
             {
-                if (reply == clarification) Assert.Equal("брокер", lesson.RubricEvaluation!.ClarificationAnswer);
+                if (reply == clarification) Assert.Equal("брокер", lesson.RubricEvaluation!.ClarificationContextAnswer);
                 return new("Брокер передаёт поручение. Для исполнения нужна встречная заявка.", reply == clarification)
                 {
                     Rubric = new([new("role", RubricCriterionResult.Met, "Брокер назван."),
@@ -261,11 +261,17 @@ public sealed partial class PostgresLearningProviderTests
         Assert.Equal(LessonStatus.AwaitingAnswer, pending.Status);
         Assert.Equal(second, pending.ResponseQuestion);
         Assert.Empty(await db.Set<LearningEvidence>().ToListAsync());
+        var prompt = (await LearningMessageAsync(6)).Text;
+        Assert.Contains("Уже учтено\n" + first, prompt);
+        Assert.EndsWith(second, prompt);
+        Assert.DoesNotContain("Для исполнения нужна встречная заявка", prompt);
         await SendEnglishAsync(client, 7, clarification);
 
         var evidence = await db.Set<LearningEvidence>().SingleAsync();
         Assert.True(evidence.AssessedCorrect);
-        Assert.Equal("брокер", evidence.RubricEvidence!.Evaluation.ClarificationAnswer);
+        Assert.Equal("брокер", evidence.RubricEvidence!.Evaluation.InitialAnswer);
+        Assert.Equal(clarification, evidence.RubricEvidence.Evaluation.ClarificationAnswer);
+        Assert.Equal("брокер", evidence.RubricEvidence.Evaluation.ClarificationContextAnswer);
         Assert.Equal(clarification, evidence.Answer);
         Assert.Equal(AnswerAssistance.Independent, evidence.Assistance);
     }

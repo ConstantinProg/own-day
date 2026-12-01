@@ -64,7 +64,13 @@ public sealed record LessonRubricEvaluation(RubricAssessment Assessment, string 
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool AwaitingCorrection = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ClarificationAnswer = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool FinalThroughClarification = false,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ScopedToQuestion = false);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool ScopedToQuestion = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? AnswerBeforeClarification = null)
+{
+    // Older rows stored the preceding reply in ClarificationAnswer.
+    [JsonIgnore]
+    public string ClarificationContextAnswer => AnswerBeforeClarification ?? ClarificationAnswer ?? InitialAnswer;
+}
 
 public sealed record ExerciseCorrectionProposal(ExerciseCorrectionKind Kind, string Guidance)
 {

@@ -186,7 +186,7 @@ public abstract record LearningResult
         public bool? InRussian { get; init; }
         public LearningContent? TaskContent { get; init; }
     }
-    public sealed record AssessmentClarification(string Criterion, bool PartiallyCorrect = false) : LearningResult;
+    public sealed record AssessmentClarification(string Criterion, IReadOnlyList<string> ConfirmedRequirements) : LearningResult;
     public sealed record AssessmentCorrection(string Guidance, string Question, bool AnotherHintAvailable) : LearningResult;
     public sealed record HelpLimit : LearningResult;
     public sealed record InvalidClarification : LearningResult;
@@ -299,16 +299,20 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
         }
 
         // State/evidence failures must escape so the caller rolls back the entire update transaction.
-        if (assessmentContent?.StructuredRubric is not null)
+        if (assessmentContent?.StructuredRubric is { } answerRubric)
         {
             active.ApplyRubricAssessment(answer, result.Feedback, result.Rubric!, operationId,
                 AdaptiveTeaching.DistinctCorrection(active, result.Correction));
             if (active.RubricEvaluation is { Final: false, AwaitingCorrection: true } correction)
                 return new LearningResult.AssessmentCorrection(correction.Corrections[^1].Proposal.Guidance,
                     active.ResponseQuestion, active.CanOfferMoreHelp);
-            if (active.RubricEvaluation is { Final: false, Clarification: { } clarification })
-                return new LearningResult.AssessmentClarification(clarification,
-                    result.Rubric!.Criteria.Any(item => item.Result == RubricCriterionResult.Met));
+            if (active.RubricEvaluation is { Final: false, Clarification: { } clarification } pendingEvaluation)
+            {
+                var confirmed = pendingEvaluation.Assessment.Criteria.Where(mark => mark.Result == RubricCriterionResult.Met)
+                    .Select(mark => mark.Code).ToHashSet(StringComparer.Ordinal);
+                return new LearningResult.AssessmentClarification(clarification, answerRubric.Criteria
+                    .Where(criterion => confirmed.Contains(criterion.Code)).Select(criterion => criterion.Requirement).ToArray());
+            }
         }
         else active.Complete(answer, result.Feedback, result.IsCorrect);
         var evidence = await knowledge.RecordAnswerAsync(active, result.Source, token);

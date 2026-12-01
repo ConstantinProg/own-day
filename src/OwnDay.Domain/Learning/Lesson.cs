@@ -122,10 +122,12 @@ public sealed partial class Lesson
         var legacyAttempt = HasPendingLegacyAssessment;
         var scopedToQuestion = Content is { Id: LearningContent.GeneratedExerciseId, StructuredRubric.Version: 1 };
         var priorClarification = legacyAttempt ? null : prior?.Clarification;
+        var answeringClarification = legacyAttempt || prior is { AwaitingCorrection: false, Clarification: not null };
         var evaluation = new LessonRubricEvaluation(assessment, prior?.InitialAnswer ?? answer, operationId,
             priorClarification, Final: false, prior?.InitialAssessment ?? prior?.Assessment,
             prior?.InitialOperationId ?? prior?.OperationId, prior?.Corrections ?? default,
-            ClarificationAnswer: prior?.ClarificationAnswer, ScopedToQuestion: scopedToQuestion);
+            ClarificationAnswer: answeringClarification ? answer : prior?.ClarificationAnswer, ScopedToQuestion: scopedToQuestion,
+            AnswerBeforeClarification: answeringClarification ? prior!.ClarificationContextAnswer : prior?.AnswerBeforeClarification);
 
         var unclear = assessment.Criteria.FirstOrDefault(item => item.Result == RubricCriterionResult.Unclear);
         if (unclear is not null && priorClarification is null && !legacyAttempt)
@@ -134,7 +136,7 @@ public sealed partial class Lesson
                 .Select(item => item.Code).ToHashSet(StringComparer.Ordinal);
             var clarification = scopedToQuestion ? Question : string.Join('\n', rubric.Criteria
                 .Where(criterion => unclearCodes.Contains(criterion.Code)).Select(criterion => criterion.Requirement));
-            RubricEvaluation = evaluation with { Clarification = clarification, ClarificationAnswer = answer };
+            RubricEvaluation = evaluation with { Clarification = clarification, AnswerBeforeClarification = answer };
             return;
         }
 
@@ -154,14 +156,9 @@ public sealed partial class Lesson
         }
 
         var correct = assessment.Criteria.All(item => item.Result == RubricCriterionResult.Met);
-        var usedClarification = legacyAttempt || prior is { AwaitingCorrection: false, Clarification: not null };
-        RubricEvaluation = evaluation with
-        {
-            Final = true, FinalThroughClarification = usedClarification,
-            ClarificationAnswer = legacyAttempt ? prior!.ClarificationAnswer ?? prior.InitialAnswer : evaluation.ClarificationAnswer
-        };
+        RubricEvaluation = evaluation with { Final = true, FinalThroughClarification = answeringClarification };
         var referenceCandidate = prior is { AwaitingCorrection: false, Clarification: not null }
-            ? prior.ClarificationAnswer ?? prior.InitialAnswer : answer;
+            ? prior.ClarificationContextAnswer : answer;
         CommitAssessment(answer, feedback, correct, referenceCandidate);
         RecognitionOnly = rubric.Kind == ExerciseEvidenceKind.Recognition;
         if (unclear is not null)

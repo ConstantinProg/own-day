@@ -24,9 +24,7 @@ public static class TelegramLearningPresenter
             : "I couldn't prepare a response. Try again in a moment."],
         LearningResult.Session session => RenderSession(session, preferredRussian),
         LearningResult.Explanation explanation => RenderExplanation(explanation, preferredRussian),
-        LearningResult.AssessmentClarification clarification => [TelegramLearningReply.WithActions(inRussian
-            ? (clarification.PartiallyCorrect ? "Часть ответа верна. " : "") + "Уточните оставшуюся часть задания.\n" + clarification.Criterion
-            : (clarification.PartiallyCorrect ? "Part of your answer is correct. " : "") + "Clarify the remaining part.\n" + clarification.Criterion,
+        LearningResult.AssessmentClarification clarification => [TelegramLearningReply.WithActions(RenderClarification(clarification, inRussian),
             LearningActionProvider.ForExercise(), inRussian)],
         LearningResult.AssessmentCorrection correction => [TelegramLearningReply.WithActions(correction.Guidance + "\n\n" + correction.Question +
             (inRussian ? "\nМожно ответить ещё раз или попросить объяснение." : "\nTry again or ask for an explanation."),
@@ -48,6 +46,14 @@ public static class TelegramLearningPresenter
         LearningResult.ChoiceReply choice => RenderChoiceReply(choice, preferredRussian),
         _ => throw new ArgumentOutOfRangeException(nameof(result))
     };
+
+    private static string RenderClarification(LearningResult.AssessmentClarification clarification, bool russian)
+    {
+        var question = (russian ? "Уточните оставшуюся часть задания.\n" : "Clarify the remaining part.\n") + clarification.Criterion;
+        if (clarification.ConfirmedRequirements.Count == 0) return question;
+        var acknowledged = russian ? "Уже учтено" : "Already covered";
+        return acknowledged + "\n" + string.Join('\n', clarification.ConfirmedRequirements) + "\n\n" + question;
+    }
 
     private static IReadOnlyList<TelegramLearningReply> RenderChoiceReply(LearningResult.ChoiceReply choice, bool? inRussian)
     {

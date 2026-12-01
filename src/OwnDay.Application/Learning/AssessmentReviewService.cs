@@ -55,7 +55,7 @@ public sealed class AssessmentReviewService(IAssessmentReviewStore attempts, IKn
             var hasClarification = evaluation.FinalThroughClarification ||
                 evaluation.Clarification is not null && evaluation.Corrections.IsDefaultOrEmpty;
             var response = hasClarification
-                ? $"Initial answer: {evaluation.ClarificationAnswer ?? evaluation.InitialAnswer}\nClarification: {evidence.Answer}"
+                ? $"Initial answer: {evaluation.ClarificationContextAnswer}\nClarification: {evidence.Answer}"
                 : evidence.Answer;
             primary = await CheckAsync(snapshot, response, token);
             verification = evidence.NeedsIndependentCheck(primary)

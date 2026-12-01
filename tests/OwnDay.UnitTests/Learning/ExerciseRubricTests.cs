@@ -81,10 +81,38 @@ public sealed class ExerciseRubricTests
         Assert.Equal(LessonStatus.Completed, lesson.Status);
         Assert.Equal(AnswerAssessmentStatus.Inconclusive, lesson.AssessmentStatus);
         Assert.Equal("first", lesson.RubricEvaluation!.InitialAnswer);
+        Assert.Equal("follow-up", lesson.RubricEvaluation.ClarificationAnswer);
         Assert.Equal(operation, lesson.RubricEvaluation.InitialOperationId);
         Assert.Equal(followUpOperation, lesson.RubricEvaluation.OperationId);
         Assert.Equal("follow-up", lesson.Answer);
         Assert.False(lesson.IsCorrect);
+    }
+
+    [Fact]
+    public void ApplyRubricAssessment_ClarificationContradictsFirstReply_RetainsBothMarksWithoutCredit()
+    {
+        var rubric = new ExerciseRubric(ExerciseRubric.QuestionScopedVersion, ExerciseEvidenceKind.Understanding,
+            [new("source", "Identify the data source."), new("target", "Identify where the data goes.")]);
+        var content = new LearningContent(LearningContent.GeneratedExerciseId, "rubric-v2", LearningContentKind.StructuredExercise,
+            "Data flow", rubric.QuestionText(), rubric.QuestionText(), rubric);
+        var lesson = Lesson.Start(new UserId(1), "Data flow", "Theory", rubric.QuestionText(), content: content);
+        var first = new RubricAssessment([new("source", RubricCriterionResult.Met, "The source was identified."),
+            new("target", RubricCriterionResult.Unclear, "No target was specified.")]);
+        var contradicted = new RubricAssessment([new("source", RubricCriterionResult.NotMet, "The supplement names a different source."),
+            new("target", RubricCriterionResult.Met, "The target is now identified.")]);
+
+        lesson.ApplyRubricAssessment("Data comes from the cache.", "Identify the destination.", first, Guid.NewGuid());
+        Assert.Equal(AnswerAssistance.Independent, lesson.Assistance);
+        lesson.ApplyRubricAssessment("It comes from the file and goes to the client.", "Check the source again.", contradicted, Guid.NewGuid());
+
+        var evaluation = Assert.IsType<LessonRubricEvaluation>(lesson.RubricEvaluation);
+        Assert.Equal(first, evaluation.InitialAssessment);
+        Assert.Equal(contradicted, evaluation.Assessment);
+        Assert.Equal("It comes from the file and goes to the client.", evaluation.ClarificationAnswer);
+        Assert.Equal("Data comes from the cache.", evaluation.ClarificationContextAnswer);
+        Assert.Equal(AnswerAssistance.Assisted, lesson.Assistance);
+        Assert.Equal(LessonStatus.AwaitingAnswer, lesson.Status);
+        Assert.Null(lesson.IsCorrect);
     }
 
     [Fact]
