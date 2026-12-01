@@ -43,6 +43,28 @@ public sealed class ReviewFlowTests
     }
 
     [Fact]
+    public async Task ReviewAsync_ReviewerOffersRecognition_LeavesTheScheduleDueAndCreatesNoLesson()
+    {
+        const string question = "Which fraction is one half?";
+        var (knowledge, skill, schedule) = Setup();
+        var lessons = new Lessons();
+        var teacher = new Teacher
+        {
+            Material = new("Compare fractions", question)
+            {
+                Content = new(LearningContent.GeneratedExerciseId, "rubric-v2", LearningContentKind.StructuredExercise,
+                    "Fractions", question, question, new(ExerciseRubric.QuestionScopedVersion, ExerciseEvidenceKind.Recognition,
+                        [new("half", question)]))
+            }
+        };
+        var service = new LearningService(lessons, teacher, knowledge);
+
+        Assert.IsType<LearningResult.ProviderUnavailable>(await service.ReviewAsync(skill.UserId, skill.Id, default));
+        Assert.Null(lessons.Added);
+        Assert.True(knowledge.IsDue(schedule));
+    }
+
+    [Fact]
     public async Task ReviewAsync_GenerationCancelsCaller_LeavesDueReviewAndNoLesson()
     {
         var (knowledge, skill, schedule) = Setup();
@@ -128,6 +150,7 @@ public sealed class ReviewFlowTests
     private sealed class Teacher : ILessonTeacher
     {
         public CancellationTokenSource? Cancel { get; init; }
+        public LessonMaterial Material { get; init; } = new("Context", "New question");
         public CancellationToken Token { get; private set; }
         public LessonRequest? Request { get; private set; }
         public Task<LessonMaterial> GenerateAsync(LessonRequest request, CancellationToken token)
@@ -135,7 +158,7 @@ public sealed class ReviewFlowTests
             Request = request;
             Token = token;
             Cancel?.Cancel();
-            return Task.FromResult(new LessonMaterial("Context", "New question"));
+            return Task.FromResult(Material);
         }
         public Task<LessonAssessment> AssessAsync(Lesson lesson, string answer, CancellationToken token) => throw new NotSupportedException();
         public Task<LessonExplanation> ExplainAsync(Lesson lesson, string request, LessonInteractionKind kind, CancellationToken token) =>

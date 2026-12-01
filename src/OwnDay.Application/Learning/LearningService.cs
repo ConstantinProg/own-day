@@ -442,6 +442,9 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
             };
             var material = await teacher.GenerateAsync(ChoiceTeaching.SelectFormat(request, status.Evidence), token);
             token.ThrowIfCancellationRequested();
+            if (request.IsReview && (material.Choice is not null ||
+                material.Content?.StructuredRubric is { Kind: not ExerciseEvidenceKind.Retrieval }))
+                return new LearningResult.ProviderUnavailable();
             var requiredKind = needsOpenCheck && request.IsReview ? ExerciseEvidenceKind.Retrieval : request.PracticeEvidenceKind;
             if ((needsOpenCheck || answeredQuestion is not null) && requiredKind is { } required &&
                 !AdaptiveTeaching.IsValidFollowUp(material, recent, required) ||
