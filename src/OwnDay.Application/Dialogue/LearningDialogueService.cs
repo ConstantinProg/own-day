@@ -99,7 +99,7 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
         if (command is null && lesson?.ExercisePending == true &&
             normalized is "к упражнению" or "практика" or "пропустить объяснение" or "start exercise" or "skip explanation")
             naturalAction = DialogueOperationKind.Next;
-        if (command is null && lesson is null && program is not null && normalized is "давай" or "let's go")
+        if (command is null && lesson is null && program is { PendingDiagnosticQuestion: null } && normalized is "давай" or "let's go")
             naturalAction = DialogueOperationKind.Resume;
         if (lesson is null && program is not null && (command ?? naturalAction) is DialogueOperationKind.Next or DialogueOperationKind.Resume &&
             context.ResponseAfterSourceOrder > 0 && !turn.IsAfterSourceOrder(context.ResponseAfterSourceOrder))

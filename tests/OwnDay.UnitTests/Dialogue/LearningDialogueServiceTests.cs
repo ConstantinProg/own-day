@@ -213,6 +213,7 @@ public sealed class LearningDialogueServiceTests
     [InlineData(true, "next", null, DialogueOperationKind.Diagnose, "start")]
     [InlineData(false, "", DialogueOperationKind.Next, DialogueOperationKind.CompleteDiagnostic, "skip")]
     [InlineData(true, "", DialogueOperationKind.Next, DialogueOperationKind.Diagnose, "start")]
+    [InlineData(true, "давай", null, DialogueOperationKind.Diagnose, "давай")]
     public async Task Decide_NextDuringDiagnostic_UsesDiagnosticNavigation(bool english, string text, DialogueOperationKind? command,
         DialogueOperationKind expected, string arguments)
     {
@@ -227,6 +228,33 @@ public sealed class LearningDialogueServiceTests
 
         Assert.Equal(expected, decision.Execute);
         Assert.Equal(arguments, decision.Arguments);
+        Assert.Equal(0, resolver.Calls);
+    }
+
+    [Theory]
+    [InlineData(true, DialogueReplyKind.DiagnosticQuestion)]
+    [InlineData(false, DialogueReplyKind.DiagnosticOffer)]
+    public async Task Decide_StartSubjectDiagnostic_RequiresTheCurrentOffer(bool bound, DialogueReplyKind expected)
+    {
+        const string goal = "Understand markets";
+        const string question = "How are prices determined?";
+        var program = LearningProgram.Create(Owner, goal, "Beginner", null, "Markets", [new("orders", "Orders", [])], question);
+        var context = DialogueContext.Create(Owner, null, Now);
+        context.BeginConsultation(Guid.NewGuid(), goal, Now, 1);
+        context.RecordPracticalUse("Read quotes", Now, 2);
+        context.RecordExperience("Beginner", Now, 3);
+        context.CompleteConsultation(program, Now, 3);
+        var snapshot = new DialogueProgramSnapshot(program.Id, goal, program.Discipline, 1,
+            PendingDiagnosticQuestion: question, HasSubjectDiagnostic: true);
+        var resolver = new Resolver(LearningIntent.Answer);
+        var turn = new DialogueTurn(Guid.NewGuid(), Owner, null, "давай", null, bound ? context.PromptId : Guid.NewGuid(),
+            Now, Now, SourceOrder: 4);
+
+        var decision = await new LearningDialogueService(new Store { Context = context }, resolver)
+            .DecideAsync(turn, null, snapshot, Stamp, default);
+
+        Assert.Null(decision.Execute);
+        Assert.Equal(expected, decision.Reply?.Kind);
         Assert.Equal(0, resolver.Calls);
     }
 
