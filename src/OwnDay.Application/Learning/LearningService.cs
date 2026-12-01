@@ -192,7 +192,7 @@ public abstract record LearningResult
         public LearningContent? TaskContent { get; init; }
     }
     public sealed record AssessmentClarification(string Criterion, IReadOnlyList<string> ConfirmedRequirements) : LearningResult;
-    public sealed record AssessmentCorrection(string Guidance, string Question, bool AnotherHintAvailable) : LearningResult;
+    public sealed record AssessmentCorrection(string Guidance, string Question, bool AnotherHintAvailable, bool Redirected = false) : LearningResult;
     public sealed record HelpLimit : LearningResult;
     public sealed record InvalidClarification : LearningResult;
     public sealed record InvalidTransition : LearningResult;
@@ -293,7 +293,7 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
                 if (result.Correction?.Kind == ExerciseCorrectionKind.Redirect &&
                     result.Rubric.Criteria.All(item => item.Result == RubricCriterionResult.NotMet))
                     return new LearningResult.AssessmentCorrection("Вернёмся к текущему вопросу. Оценка не записана.",
-                        active.ResponseQuestion, active.CanOfferMoreHelp);
+                        active.ResponseQuestion, active.CanOfferMoreHelp, Redirected: true);
             }
             await knowledge.AttachAsync(active, active.Topic, token);
             token.ThrowIfCancellationRequested();

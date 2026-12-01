@@ -106,16 +106,22 @@ public sealed partial class PostgresTesterModeTests
     public async Task BuildAsync_AssessedAnswerWithFailedContinuation_ExplainsDecisionWithoutReplyText()
     {
         using var factory = Host();
-        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            services.AddScoped<ILessonTeacher, FailingContinuationTeacher>()));
+        using var host = factory.WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("InboxAnalysis:CostControl:MonthlyUserCallLimit", "4");
+            builder.ConfigureServices(services => services.AddScoped<ILessonTeacher, FailingContinuationTeacher>());
+        });
         using var client = host.CreateClient();
         await AuthorizeAsync(client);
         Guid lessonId;
         await using (var db = Open())
         {
-            var lesson = Lesson.Start(Tester, "Fractions", "Theory", "Compare two fractions.");
+            var program = LearningProgram.Create(Tester, "Understand fractions", "Beginner", null, "Math",
+                [new("compare", "Compare fractions", []), new("add", "Add fractions", ["compare"])], null);
+            var lesson = Lesson.Start(Tester, "Compare fractions", "Theory", "Compare two fractions.");
+            lesson.LinkToProgram(program, "compare");
             lessonId = lesson.Id;
-            db.Add(lesson);
+            db.AddRange(program, LearningContext.Create(program), lesson);
             await db.SaveChangesAsync();
         }
         await PostAsync(client, 501, "/answer A response used only for this test.");
@@ -142,6 +148,7 @@ public sealed partial class PostgresTesterModeTests
             row => row.GetProperty("code").GetString() == "answer_followup_proposed");
         var detail = decision.GetProperty("data").GetProperty("detail");
         Assert.Equal("NextMaterialUnavailable", detail.GetProperty("fallback").GetString());
+        Assert.Equal("assessed", detail.GetProperty("assessmentResult").GetString());
         Assert.Equal("Independent", detail.GetProperty("assistance").GetString());
         Assert.DoesNotContain("A response used only for this test.", detail.GetRawText());
         await using var saved = Open();
@@ -153,6 +160,8 @@ public sealed partial class PostgresTesterModeTests
         public Task<LessonMaterial> GenerateAsync(LessonRequest request, CancellationToken token) =>
             throw new LessonProviderException(LessonProviderFailure.PermanentHttpError);
         public Task<LessonAssessment> AssessAsync(Lesson lesson, string answer, CancellationToken token) =>
+            Task.FromResult(new LessonAssessment("The claim was correct.", true));
+        public Task<LessonAssessment> AssessAsync(LessonSnapshot lesson, string answer, CancellationToken token) =>
             Task.FromResult(new LessonAssessment("The claim was correct.", true));
         public Task<LessonExplanation> ExplainAsync(Lesson lesson, string request, LessonInteractionKind kind, CancellationToken token) =>
             throw new InvalidOperationException();

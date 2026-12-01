@@ -307,7 +307,7 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
             next = await lessons.FindActiveAsync(request.UserId, token);
             context!.Synchronize(next, now, turn.SourceOrder);
         }
-        if (application.AttemptRecorded) TraceAnswerDecision(lesson, reply, followUp, next);
+        if (application.AttemptRecorded) TraceAnswerDecision(lesson, reply, followUp, next, choiceRecorded: true);
         if (action is not null && request.SourceMessageId is { } source)
         {
             if (input.Action == ChoiceAction.Toggle && application.Reply is LearningResult.ChoiceReply { Message.Length: 0, Prompt: not null })
@@ -582,11 +582,14 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
         }
         else if (operation == DialogueOperationKind.Answer)
         {
+            var previousChoiceAttempts = lesson?.Choice?.Attempts.Length;
             var result = await handler.ExecuteLessonAsync(new("answer", decision.Arguments, request.UserId), token);
             var followUp = await CreatePractice(services, session).AfterAnswerAsync(lesson, result, session, token);
             replies = TelegramLearningPresenter.RenderAnswerWithFollowUp(result, followUp, languageIsRussian, russian);
-            TraceAnswerDecision(lesson, result, followUp, db.Set<Lesson>().Local.SingleOrDefault(value =>
-                value.UserId == request.UserId && value.Status is LessonStatus.AwaitingAnswer or LessonStatus.Paused));
+            if (journal is not null)
+                TraceAnswerDecision(lesson, result, followUp, db.Set<Lesson>().Local.SingleOrDefault(value =>
+                    value.UserId == request.UserId && value.Status is LessonStatus.AwaitingAnswer or LessonStatus.Paused),
+                    lesson?.Choice?.Attempts.Length > previousChoiceAttempts);
         }
         else if (operation == DialogueOperationKind.PracticeLastSkill)
         {
@@ -618,7 +621,8 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
     private static IReadOnlyList<TelegramLearningReply> Introduce(bool introduce, IReadOnlyList<TelegramLearningReply> replies, bool english = false) => introduce
         ? [english ? TelegramDialoguePresenter.EnglishIntroduction : TelegramDialoguePresenter.Introduction, .. replies] : replies;
 
-    private void TraceAnswerDecision(Lesson? lesson, LearningResult result, LearningAnswerFollowUp followUp, Lesson? next)
+    private void TraceAnswerDecision(Lesson? lesson, LearningResult result, LearningAnswerFollowUp followUp, Lesson? next,
+        bool choiceRecorded)
     {
         if (lesson is null || journal is null) return;
         var continuation = result switch
@@ -637,18 +641,37 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
             _ when lesson.IsReview => "spaced_review",
             _ => "no_follow_up"
         };
+        var assessed = result is LearningResult.Assessment or LearningResult.AssessmentClarification or
+            LearningResult.AssessmentCorrection { Redirected: false };
+        var assessmentResult = result switch
+        {
+            LearningResult.Assessment => "assessed",
+            LearningResult.AssessmentClarification => "clarification",
+            LearningResult.AssessmentCorrection { Redirected: false } => "correction",
+            LearningResult.AssessmentCorrection => "redirected",
+            LearningResult.ProviderUnavailable => "provider_unavailable",
+            _ when choiceRecorded => "choice_attempt",
+            _ => "no_assessment"
+        };
+        var fallback = followUp switch
+        {
+            LearningAnswerFollowUp.None failure => failure.Failure,
+            LearningAnswerFollowUp.Practice { Value.Kind: PracticeReplyKind.ProviderUnavailable } => LearningFollowUpFailure.NextMaterialUnavailable,
+            _ => null
+        };
         journal.Write("learning", "answer_followup_proposed", new(Kind: outcome, Status: lesson.Status.ToString()), entity: lesson.Id,
             detail: () => new
             {
                 lesson.ProgramId, lesson.PracticeProgramId, lesson.RouteVersion, lesson.GoalAssessmentRouteVersion,
                 nextLessonId = next?.Id, nextProgramId = next?.ProgramId, nextRouteVersion = next?.RouteVersion,
                 nextTheoryPending = next?.ExercisePending,
-                continuation = continuation?.ToString(), fallback = (followUp as LearningAnswerFollowUp.None)?.Failure?.ToString(),
+                continuation = continuation?.ToString(), fallback = fallback?.ToString(), assessmentResult,
                 practiceResult = (followUp as LearningAnswerFollowUp.Practice)?.Value.Kind.ToString(),
-                criteria = lesson.RubricEvaluation?.Assessment.Criteria.Select(criterion => criterion.Result.ToString()).ToArray(),
-                assistance = lesson.Assistance.ToString(), evidenceKind = lesson.Choice is not null ? ExerciseEvidenceKind.Recognition.ToString()
-                    : lesson.AssessmentContent?.StructuredRubric?.Kind.ToString(),
-                assessmentSource = lesson.Choice is not null ? "choice_key" : "semantic_assessment"
+                criteria = assessed ? lesson.RubricEvaluation?.Assessment.Criteria.Select(criterion => criterion.Result.ToString()).ToArray() : null,
+                assistance = assessed || choiceRecorded ? lesson.Assistance.ToString() : null,
+                evidenceKind = choiceRecorded ? ExerciseEvidenceKind.Recognition.ToString()
+                    : assessed ? lesson.AssessmentContent?.StructuredRubric?.Kind.ToString() : null,
+                assessmentSource = choiceRecorded ? "choice_key" : assessed ? "semantic_assessment" : null
             });
     }
 
