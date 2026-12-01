@@ -320,13 +320,11 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
             Assistance = active.Assistance,
             IsCorrect = evidence.AssessedCorrect,
             InRussian = MarketLearningContent.InRussian(active.Theory),
-            Continuation = state switch
+            Continuation = evidence.AssessedCorrect && active.ProgramId is not null ? LearningContinuation.NextTopic : state switch
             {
-                { Mastery: SkillMastery.Demonstrated } when active.ProgramId is not null => LearningContinuation.NextTopic,
                 { Mastery: SkillMastery.Demonstrated or SkillMastery.Developing,
                     EvidenceSummary: { Understanding: true, Application: true } } => LearningContinuation.Review,
                 not null => LearningContinuation.Practice,
-                null when evidence.AssessedCorrect && active.ProgramId is not null => LearningContinuation.NextTopic,
                 null when evidence.AssessedCorrect => LearningContinuation.Practice,
                 null when AdaptiveTeaching.NeedsOpenCheck(evidence) && active.ProgramId is not null => LearningContinuation.NextTopic,
                 null when AdaptiveTeaching.NeedsOpenCheck(evidence) => LearningContinuation.Practice,

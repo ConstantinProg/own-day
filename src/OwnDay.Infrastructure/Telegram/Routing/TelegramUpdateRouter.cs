@@ -125,6 +125,7 @@ public sealed class TelegramUpdateRouter
             {
                 "result" => "inbox_result",
                 "undo" => "inbox_undo",
+                "next" => "learn_next",
                 _ => command.Name
             }, command.Arguments, new UserId(message.From.Id)),
             message.Chat.Id);

@@ -140,6 +140,40 @@ public sealed class LearningServiceTests
         Assert.False(store.Accessed);
     }
 
+    [Theory]
+    [InlineData(true, LearningContinuation.NextTopic)]
+    [InlineData(false, LearningContinuation.Practice)]
+    public async Task AnswerAsync_CorrectUnderstanding_SelectsContinuationFromLessonScope(bool onRoute, LearningContinuation expected)
+    {
+        var user = new UserId(1);
+        const string question = "Explain why lined soil loses less water.";
+        var rubric = new ExerciseRubric(ExerciseRubric.QuestionScopedVersion, ExerciseEvidenceKind.Understanding,
+            [new("cause", question)]);
+        var content = new LearningContent(LearningContent.GeneratedExerciseId, "rubric-v2",
+            LearningContentKind.StructuredExercise, "Irrigation", question, question, rubric);
+        var lesson = Lesson.Start(user, "Irrigation", "Theory", question, content: content);
+        if (onRoute)
+        {
+            var program = LearningProgram.Create(user, "Design irrigation", "Beginner", null, "Agriculture",
+                [new("water", "Irrigation", [])], null);
+            lesson.LinkToProgram(program, "water");
+        }
+        var evidence = new KnowledgeStore();
+        var teacher = new Teacher
+        {
+            Assessment = new LessonAssessment("Correct", true)
+            {
+                Rubric = new([new("cause", RubricCriterionResult.Met, "Explains the barrier.")])
+            }
+        };
+        var service = new LearningService(new Store { Active = lesson }, teacher, new KnowledgeService(evidence, TimeProvider.System));
+
+        var assessment = Assert.IsType<LearningResult.Assessment>(await service.AnswerAsync(user, "The liner blocks seepage.", default));
+
+        Assert.Equal(expected, assessment.Continuation);
+        Assert.True(Assert.Single(evidence.Evidence).AssessedCorrect);
+    }
+
     private sealed class Store : ILessonStore
     {
         public Task<Lesson?> FindLatestAssessedAsync(UserId user, Guid? programId, CancellationToken token) =>
@@ -171,8 +205,9 @@ public sealed class LearningServiceTests
             return Task.FromResult(new LessonExplanation(Cancel is null ? Explanation : "Explanation"));
         }
         public bool Failure { get; init; }
+        public LessonAssessment Assessment { get; init; } = new("", false);
         public Task<LessonMaterial> GenerateAsync(LessonRequest request, CancellationToken token) => throw new InvalidOperationException();
         public Task<LessonAssessment> AssessAsync(Lesson lesson, string answer, CancellationToken token) =>
-            Failure ? throw new LessonProviderException() : Task.FromResult(new LessonAssessment("", false));
+            Failure ? throw new LessonProviderException() : Task.FromResult(Assessment);
     }
 }

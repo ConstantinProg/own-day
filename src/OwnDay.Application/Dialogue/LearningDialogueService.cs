@@ -484,6 +484,8 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
             action = DialogueOperationKind.Next;
         if (lesson?.ExercisePending == true)
         {
+            if (action == DialogueOperationKind.Resume && lesson.Status == LessonStatus.AwaitingAnswer)
+                action = DialogueOperationKind.Next;
             if (action == DialogueOperationKind.Next && !bound ||
                 action is DialogueOperationKind.Answer or DialogueOperationKind.RevealSolution)
                 return Recap(context, lesson);

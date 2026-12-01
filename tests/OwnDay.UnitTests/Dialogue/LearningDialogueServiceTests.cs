@@ -132,6 +132,30 @@ public sealed class LearningDialogueServiceTests
         Assert.Equal(1, resolver.Calls);
     }
 
+    [Theory]
+    [InlineData("Продолжим", true)]
+    [InlineData("Continue", true)]
+    [InlineData("Продолжим", false)]
+    public async Task Decide_ContinueDuringTheory_OpensOnlyTheBoundExercise(string input, bool bound)
+    {
+        var program = LearningProgram.Create(Owner, "Understand markets", "Beginner", null, "Markets",
+            [new("roles", "Roles", [])], null);
+        var lesson = Lesson.Start(Owner, "Roles", "Theory", "Who submits the order?");
+        lesson.LinkToProgram(program, "roles");
+        lesson.PresentTheoryFirst();
+        var context = DialogueContext.Create(Owner, lesson, Now);
+        var resolver = new Resolver(LearningIntent.Ambiguous);
+        var snapshot = new DialogueProgramSnapshot(program.Id, program.Goal, program.Discipline, 1);
+        var turn = new DialogueTurn(Guid.NewGuid(), Owner, null, input, lesson.Id, bound ? context.PromptId : Guid.NewGuid(), Now, Now);
+
+        var decision = await new LearningDialogueService(new Store { Context = context }, resolver)
+            .DecideAsync(turn, lesson, snapshot, Stamp, default);
+
+        Assert.Equal(bound ? DialogueOperationKind.Next : null, decision.Execute);
+        Assert.True(lesson.ExercisePending);
+        Assert.Equal(0, resolver.Calls);
+    }
+
     private sealed record Dataset(string Version, Scenario[] Scenarios);
     private sealed record Scenario(string Id, string Input, string? Question, string? Status, string? Proposal,
         string? Action, string? Pending, int Calls, string[]? Allowed);

@@ -319,6 +319,66 @@ public sealed partial class PostgresLearningProviderTests
         Assert.Equal(2, probe.Calls);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Post_CorrectRouteAnswer_AdvancesToDependentTopicWithoutCreatingPractice(bool failFirstGeneration)
+    {
+        await using (var seed = Open())
+        {
+            var program = LearningProgram.Create(_user, "Понять биржевые сделки", "Начинаю", null, "Рынки",
+                [new("roles", "Роли", []), new("orders", "Заявки", ["roles"])], null);
+            seed.AddRange(program, LearningContext.Create(program));
+            await seed.SaveChangesAsync();
+        }
+
+        var nextAttempts = 0;
+        var probe = new Probe("")
+        {
+            Generate = request => request.Topic switch
+            {
+                "Роли" when request.PracticeEvidenceKind is null => ChoiceMaterial(ChoiceFormat.SingleChoice),
+                "Роли" => OpenChoiceFollowUp(ExerciseEvidenceKind.Understanding, "Зачем инвестору брокер?"),
+                "Заявки" when !failFirstGeneration || ++nextAttempts > 1 =>
+                    new("Лимитная заявка задаёт предельную цену.", "Когда может исполниться лимитная заявка?"),
+                _ => throw new LessonProviderException()
+            },
+            Assessment = (_, _) => new("Вы объяснили, как брокер передаёт заявку.", true)
+            {
+                Rubric = new([new("sum", RubricCriterionResult.Met, "Роль объяснена.")])
+            }
+        };
+        using var host = ChoiceHost(probe, new());
+        using var client = host.CreateClient();
+        await SendChoiceTextAsync(client, 1, "/learn_next");
+        await DrainChoiceRequestsAsync(host.Services, 1);
+        await SendChoiceTextAsync(client, 2, "Продолжим");
+        await DrainChoiceRequestsAsync(host.Services, 1);
+        await SendChoiceTextAsync(client, 3, "А");
+        await DrainChoiceRequestsAsync(host.Services, 1);
+        const string answer = "/answer Брокер передаёт заявку инвестора на биржу.";
+        await SendChoiceTextAsync(client, 4, answer);
+        await DrainChoiceRequestsAsync(host.Services, 1);
+        await SendChoiceTextAsync(client, 4, answer);
+        await DrainChoiceRequestsAsync(host.Services, 0);
+
+        await using var db = Open();
+        if (failFirstGeneration)
+        {
+            Assert.False(await db.Set<Lesson>().AnyAsync(lesson => lesson.Status == LessonStatus.AwaitingAnswer));
+            Assert.Equal(2, await db.Set<LearningEvidence>().CountAsync());
+            await SendChoiceTextAsync(client, 5, "/next");
+            await DrainChoiceRequestsAsync(host.Services, 1);
+        }
+        var active = await db.Set<Lesson>().SingleAsync(lesson => lesson.Status == LessonStatus.AwaitingAnswer);
+        Assert.NotNull(active.ProgramId);
+        Assert.Equal("orders", active.TopicCode);
+        Assert.True(active.ExercisePending);
+        Assert.False(await db.Set<Lesson>().AnyAsync(lesson => lesson.PracticeProgramId != null));
+        Assert.Equal(2, await db.Set<LearningEvidence>().CountAsync());
+        Assert.Single(probe.AssessedAnswers);
+    }
+
     [Fact]
     public async Task Post_RecognitionGeneratedAfterChoice_RejectsFollowUpAndKeepsTopicOpen()
     {
