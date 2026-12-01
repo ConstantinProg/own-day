@@ -31,8 +31,8 @@ Set these only in the test process runtime environment, never commit credentials
 
 Run `dotnet test tests/OwnDay.IntegrationTests/OwnDay.IntegrationTests.csproj
 --configuration Release --filter Category=LearningLiveSmoke` after building.
-There are two independently isolated cases, so the suite admission cap is twice
-the supplied per-case cap, at most USD 1.00. A cap below the conservative provider
+There are four independently isolated cases, so the suite admission cap is four
+times the supplied per-case cap, at most USD 2.00. A cap below the conservative provider
 reservation will reject admission before the network; choose a sufficient bounded
 cap using the current price snapshot. This ledger limit is not an account-level
 invoice guarantee and does not account for unrelated API traffic.
@@ -52,5 +52,29 @@ After implementation, record Windows/Telegram Desktop/NVDA versions and pass/fai
 for complete/skip journeys, reading order, English pronunciation, text alternatives,
 focus, explanation/question return, pause/restart/resume and explicit note capture.
 Use no production data. Missing manual/live results remain visible release gates.
+Two final-assessment cases use the same gate to check that a generated task
+requires application in market mechanics or TypeScript. They verify a structured
+open question with observable requirements and a recorded cost. Reviewers
+still need to judge whether each requirement addresses the goal and whether the
+scenario supplies enough information without giving the answer away.
+
 False Answer/Clarify rates and pedagogical quality need held-out/expert evaluation;
 passing fake tests or this small live smoke does not establish effectiveness or CEFR.
+
+## Adaptive flow acceptance
+
+The deterministic journeys start from a beginner's market-mechanics goal and a
+C# developer's TypeScript goal. Each records one plan, three generations and
+three assessments. The first two assessments credit route topics. The third
+requires independent evidence for the practical goal. Tests also cover a restarted
+worker, a duplicate update, a failed continuation, an obsolete button, an
+assisted final answer and a separate scheduled review.
+
+For manual acceptance, complete both journeys on a test bot. Give a partial
+answer and supplement it, ask a follow-up question, request a hint, and then
+solve a fresh case independently. Check that the progress report only confirms
+the goal after the independent case. Revisit the skills when their existing
+reviews are due. Use Telegram Desktop with NVDA to check the option letters,
+selection state, focus and typed alternatives, including after a restart.
+Record provider call counts and stage durations from the anonymized export
+when comparing real runs.

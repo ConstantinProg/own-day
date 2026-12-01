@@ -8,6 +8,82 @@ namespace OwnDay.IntegrationTests.Telegram;
 
 public sealed partial class PostgresLearningProviderTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Post_GoalThroughFinalApplication_PersistsIndependentEvidenceAcrossDisciplines(bool markets)
+    {
+        var goal = markets ? "Хочу разобраться в работе биржи на примере Московской биржи" : "I want to learn TypeScript";
+        var purpose = markets ? "Хочу лучше понимать инструменты для самостоятельного инвестирования" : "Read typed API clients";
+        var experience = markets ? "Начинаю с нуля" : "I develop C# services";
+        var discipline = markets ? "Биржевая механика" : "TypeScript";
+        var criterion = markets
+            ? "Разобрать учебную сделку от выбора инструмента и заявки до расчётов, комиссий и рисков."
+            : "Fix an unsafe union in a typed API client and explain how the caller handles both results.";
+        CurriculumTopic[] topics = markets
+            ? [new("entry", "Роли, инструменты, котировки и заявки", []), new("settlement", "Расчёты, комиссии и риски", ["entry"])]
+            : [new("entry", "Union types", []), new("settlement", "Narrowing", ["entry"])];
+        var probe = new Probe("")
+        {
+            Plan = request =>
+            {
+                Assert.Equal(goal, request.Goal);
+                Assert.Contains(purpose, request.Experience);
+                Assert.Contains(experience, request.Experience);
+                return new(discipline, topics, null, Wording: new(false, criterion));
+            },
+            Generate = request =>
+            {
+                if (request.GoalAssessmentTopics is { } scope)
+                {
+                    Assert.Equal(criterion, request.Program!.GoalCriterion);
+                    Assert.Equal(topics.Select(topic => topic.Title), scope);
+                    return markets
+                        ? QuestionScopedMaterial(ExerciseEvidenceKind.Application,
+                            new("entry", "Для учебной покупки объясните роли, инструмент, котировку и условия заявки."),
+                            new("settlement", "Опишите расчёты и укажите, как комиссии и риск меняют результат."))
+                        : QuestionScopedMaterial(ExerciseEvidenceKind.Application,
+                            new("shape", "Model an API result that can contain data or an error."),
+                            new("narrow", "Show how the caller narrows the union safely."));
+                }
+
+                var first = request.Topic == topics[0].Title;
+                var question = (markets, first) switch
+                {
+                    (true, true) => "Объясните, как поручение инвестора доходит до торгов.",
+                    (true, false) => "Объясните, чем сделка отличается от расчётов.",
+                    (false, true) => "Explain when a value has a union type.",
+                    _ => "Explain how a discriminant narrows a union."
+                };
+                return QuestionScopedMaterial(ExerciseEvidenceKind.Understanding, new ExerciseCriterion("check", question));
+            },
+            Assessment = (lesson, _) => Grade(lesson, true)
+        };
+        using var host = ConsultationHost(probe);
+        using var client = host.CreateClient();
+        var resume = markets ? "Продолжим" : "Continue";
+        string[] turns = [goal, purpose, experience, "/next", resume,
+            markets ? "Брокер передаёт поручение инвестора на торги." : "A union lets the value be one of several types.",
+            resume, markets ? "/answer На сделке согласуют условия, в расчётах исполняют обязательства."
+                : "/answer A test of kind selects the compatible member.",
+            "/next", markets
+                ? "/answer Инвестор выбирает облигацию и цену. Брокер передаёт заявку, биржа сводит заявки. При расчётах переходят деньги и актив. Комиссии влияют на расходы, цена и кредитный риск влияют на результат."
+                : "/answer Use a result union with success and error tags. Switch on the tag before reading data or showing the error."];
+        for (var index = 0; index < turns.Length; index++)
+            await SendEnglishAsync(client, index + 1, turns[index]);
+
+        await using var saved = Open();
+        var program = await saved.Set<LearningProgram>().SingleAsync();
+        var curriculum = new EfCurriculumStore(saved);
+        Assert.Equal(2, (await curriculum.CompletedTopicsAsync(_user, program.Id, 1, default)).Count);
+        Assert.True((await curriculum.GoalAssessmentsAsync(_user, program.Id, 1, default)).Confirmed);
+        Assert.Equal(3, await saved.Set<Lesson>().CountAsync());
+        Assert.Equal(3, await saved.Set<LearningEvidence>().CountAsync());
+        Assert.Equal(1, probe.KindCalls["plan"]);
+        Assert.Equal(3, probe.KindCalls["generate"]);
+        Assert.Equal(3, probe.KindCalls["assess"]);
+    }
+
     [Fact]
     public async Task Post_FinalAssessmentWithRevealedChoiceFromReplacedRoute_KeepsTheActiveLesson()
     {

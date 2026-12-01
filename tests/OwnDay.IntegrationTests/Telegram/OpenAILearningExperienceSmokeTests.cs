@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -21,49 +22,13 @@ public sealed partial class PostgresLearningProviderTests
     [InlineData(true)]
     public async Task Post_LiveEnglishExperience_RestoresQuestionWithinExplicitCaseBudget(bool complete)
     {
-        var key = Environment.GetEnvironmentVariable("OPENAI_API_KEY");
-        Assert.False(string.IsNullOrWhiteSpace(key), "Configure OPENAI_API_KEY for this explicit paid test.");
-        var cap = SmokeAmount("OWNDAY_LEARNING_SMOKE_CASE_CAP_USD");
-        Assert.InRange(cap, 0.01m, 0.50m);
-        var price = new OpenAIModelPrice
-        {
-            InputUsdPerMillion = SmokeAmount("OWNDAY_LEARNING_SMOKE_INPUT_RATE"),
-            CachedInputUsdPerMillion = SmokeAmount("OWNDAY_LEARNING_SMOKE_CACHED_RATE"),
-            OutputUsdPerMillion = SmokeAmount("OWNDAY_LEARNING_SMOKE_OUTPUT_RATE")
-        };
-        Assert.True(price.InputUsdPerMillion > 0 && price.OutputUsdPerMillion > 0);
+        var settings = ReadSmokeSettings();
         var sender = new ExperienceSender();
         var probe = new Probe("");
         var id = 0;
         Guid lessonId;
         string question;
-        Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory<Program> LiveHost() => ExperienceHost(probe, sender)
-            .WithWebHostBuilder(builder => builder.ConfigureServices(services =>
-            {
-                services.Replace(ServiceDescriptor.Scoped<ILessonTeacher, OpenAILessonTeacher>());
-                services.Replace(ServiceDescriptor.Scoped<ILearningIntentResolver, OpenAILessonTeacher>());
-                services.PostConfigure<OpenAIInboxAnalysisOptions>(options =>
-                {
-                    options.Enabled = true;
-                    options.ApiKey = key;
-                    options.TimeoutSeconds = 30;
-                    options.MaxOutputTokens = 2048;
-                });
-                services.PostConfigure<LearningRequestProcessingOptions>(options =>
-                {
-                    options.ProviderTimeoutSeconds = 35;
-                    options.MaxProviderAttempts = 1;
-                });
-                services.PostConfigure<OpenAICostOptions>(options =>
-                {
-                    options.MonthlyUsdLimit = cap;
-                    options.MonthlyCallLimit = 4;
-                    options.MonthlyUserCallLimit = 4;
-                    options.MonthlyTokenLimit = 400_000;
-                    options.MonthlyUserTokenLimit = 400_000;
-                    options.Models["gpt-6-luna"] = price;
-                });
-            }));
+        WebApplicationFactory<Program> LiveHost() => CreateSmokeHost(probe, sender, settings);
         using (var host = LiveHost())
         using (var client = host.CreateClient())
         {
@@ -113,10 +78,102 @@ public sealed partial class PostgresLearningProviderTests
             Assert.NotNull(attempt.ChargedUsd);
             Assert.False(string.IsNullOrWhiteSpace(attempt.PromptVersion));
         });
-        Assert.True(attempts.Sum(attempt => attempt.ChargedUsd) <= cap);
+        Assert.True(attempts.Sum(attempt => attempt.ChargedUsd) <= settings.Cap);
         Assert.All(await result.Set<LearningProviderAttempt>().ToListAsync(), attempt => Assert.NotNull(attempt.FinishedAt));
         Assert.Equal(0, probe.Calls);
     }
+
+    [LearningSmokeTheory]
+    [Trait("Category", "LearningLiveSmoke")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Post_LiveFinalAssessment_UsesApplicationAndObservableTasks(bool markets)
+    {
+        var settings = ReadSmokeSettings();
+        await using (var seed = Open())
+        {
+            var subject = markets ? "Market mechanics" : "TypeScript";
+            var experience = markets ? "Beginner" : "C# backend developer";
+            var criterion = markets
+                ? "Decide whether two fictional orders can match and explain when the parties exchange assets."
+                : "Model an API success or failure as a union and apply its discriminant to handle both cases.";
+            CurriculumTopic[] topics = markets
+                ? [new("entry", "Orders and prices", []), new("finish", "Settlement", ["entry"])]
+                : [new("entry", "Union types", []), new("finish", "Narrowing", ["entry"])];
+            var program = LearningProgram.Create(_user, "Learn " + subject, experience, null, subject, topics, null, criterion);
+            seed.AddRange(program, LearningContext.Create(program));
+            foreach (var topic in topics)
+            {
+                var lesson = Lesson.Start(_user, topic.Title, "Theory", "Explain the core principle.");
+                lesson.LinkToProgram(program, topic.Code);
+                lesson.Complete("A correct independent reply", "Correct", true);
+                seed.Add(lesson);
+            }
+            await seed.SaveChangesAsync();
+        }
+
+        using var host = CreateSmokeHost(new Probe(""), new ExperienceSender(), settings);
+        using var client = host.CreateClient();
+        await SendSmokeAsync(client, 1, "/next");
+        await using var saved = Open();
+        var final = await saved.Set<Lesson>().SingleAsync(lesson => lesson.GoalAssessmentRouteVersion != null);
+        Assert.True(final.AcceptsAnswer);
+        Assert.Null(final.Choice);
+        Assert.Null(final.ExpectedAnswer);
+        var rubric = Assert.IsType<ExerciseRubric>(final.Content?.StructuredRubric);
+        Assert.Equal(ExerciseEvidenceKind.Application, rubric.Kind);
+        Assert.InRange(rubric.Criteria.Length, 2, 5);
+        Assert.Equal(rubric.QuestionText(), final.Question);
+        var attempt = await saved.OpenAIRequestAttempts.SingleAsync();
+        Assert.NotNull(attempt.ChargedUsd);
+        Assert.True(attempt.ChargedUsd <= settings.Cap);
+    }
+
+    private sealed record SmokeSettings(string Key, decimal Cap, OpenAIModelPrice Price);
+
+    private static SmokeSettings ReadSmokeSettings()
+    {
+        var key = Environment.GetEnvironmentVariable("OPENAI_API_KEY");
+        Assert.False(string.IsNullOrWhiteSpace(key), "Configure OPENAI_API_KEY for this explicit paid test.");
+        var cap = SmokeAmount("OWNDAY_LEARNING_SMOKE_CASE_CAP_USD");
+        Assert.InRange(cap, 0.01m, 0.50m);
+        var price = new OpenAIModelPrice
+        {
+            InputUsdPerMillion = SmokeAmount("OWNDAY_LEARNING_SMOKE_INPUT_RATE"),
+            CachedInputUsdPerMillion = SmokeAmount("OWNDAY_LEARNING_SMOKE_CACHED_RATE"),
+            OutputUsdPerMillion = SmokeAmount("OWNDAY_LEARNING_SMOKE_OUTPUT_RATE")
+        };
+        Assert.True(price.InputUsdPerMillion > 0 && price.OutputUsdPerMillion > 0);
+        return new(key, cap, price);
+    }
+
+    private WebApplicationFactory<Program> CreateSmokeHost(Probe probe, ExperienceSender sender, SmokeSettings settings) =>
+        ExperienceHost(probe, sender).WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            services.Replace(ServiceDescriptor.Scoped<ILessonTeacher, OpenAILessonTeacher>());
+            services.Replace(ServiceDescriptor.Scoped<ILearningIntentResolver, OpenAILessonTeacher>());
+            services.PostConfigure<OpenAIInboxAnalysisOptions>(options =>
+            {
+                options.Enabled = true;
+                options.ApiKey = settings.Key;
+                options.TimeoutSeconds = 30;
+                options.MaxOutputTokens = 2048;
+            });
+            services.PostConfigure<LearningRequestProcessingOptions>(options =>
+            {
+                options.ProviderTimeoutSeconds = 35;
+                options.MaxProviderAttempts = 1;
+            });
+            services.PostConfigure<OpenAICostOptions>(options =>
+            {
+                options.MonthlyUsdLimit = settings.Cap;
+                options.MonthlyCallLimit = 4;
+                options.MonthlyUserCallLimit = 4;
+                options.MonthlyTokenLimit = 400_000;
+                options.MonthlyUserTokenLimit = 400_000;
+                options.Models["gpt-6-luna"] = settings.Price;
+            });
+        }));
 
     private async Task SendSmokeAsync(HttpClient client, int id, string text)
     {
