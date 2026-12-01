@@ -2,6 +2,40 @@
 
 Здесь собраны пользовательские изменения по выпущенным версиям OwnDay. Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/).
 
+## [0.6.0] - 2026-12-01
+
+### Добавлено
+
+- После прохождения тем курса можно открыть итоговую практическую задачу командой `/learn_next`. Самостоятельное верное решение подтверждает достижение цели в отчёте о прогрессе.
+- Диагностический экспорт показывает причину выбора следующего шага и различает отправку сообщения, обновление и снятие клавиатуры.
+
+### Изменено
+
+- Интервальное повторение заданий с критериями оценки предлагает новый открытый вопрос. При подготовке учебных заданий учитываются недавние вопросы.
+- Кнопки заданий с выбором получили короткие буквенные подписи. Полные варианты показаны в тексте сообщения.
+
+### Исправлено
+
+- После достаточного ответа обучение продолжается по выбранному маршруту. «Продолжим» после теории открывает сохранённое задание. При сбое подготовки следующего шага результат ответа сохраняется.
+- Уточнения учитывают верные части ответа. Исходная реплика, дополнение и дальнейшие исправления сохраняются отдельно.
+- Создание программы использует уже сообщённые сведения о применении знаний и опыте.
+
+### Added
+
+- After completing the course topics, use `/learn_next` to open a final practical task. A correct independent solution confirms the goal in the progress report.
+- Diagnostic exports explain why OwnDay chose the next step and distinguish message delivery, keyboard edits, and keyboard removal.
+
+### Changed
+
+- Spaced reviews for exercises with assessment criteria use a fresh open question. Recent questions inform new lesson exercises.
+- Choice buttons use short letter labels. The message shows the full options.
+
+### Fixed
+
+- Sufficient answers advance the selected course. Continuing after theory opens the saved exercise. Accepted results survive a failure to prepare the next step.
+- Clarification acknowledges the parts answered correctly. The original response, clarification reply, and later corrections are recorded separately.
+- Program setup reuses practical goals and experience already shared by the learner.
+
 ## [0.5.0] - 2026-11-24
 
 ### Добавлено
