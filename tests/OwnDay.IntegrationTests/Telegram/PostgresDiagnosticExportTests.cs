@@ -102,6 +102,62 @@ public sealed partial class PostgresTesterModeTests
         Assert.Contains("No new lesson was created", root.GetRawText());
     }
 
+    [Fact]
+    public async Task BuildAsync_AssessedAnswerWithFailedContinuation_ExplainsDecisionWithoutReplyText()
+    {
+        using var factory = Host();
+        using var host = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+            services.AddScoped<ILessonTeacher, FailingContinuationTeacher>()));
+        using var client = host.CreateClient();
+        await AuthorizeAsync(client);
+        Guid lessonId;
+        await using (var db = Open())
+        {
+            var lesson = Lesson.Start(Tester, "Fractions", "Theory", "Compare two fractions.");
+            lessonId = lesson.Id;
+            db.Add(lesson);
+            await db.SaveChangesAsync();
+        }
+        await PostAsync(client, 501, "/answer A response used only for this test.");
+        await using var scope = host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var lease = await services.GetRequiredService<ILearningRequestStore>().ClaimAsync(TimeSpan.FromSeconds(30), default);
+        Assert.NotNull(lease);
+        var journal = services.GetRequiredService<DiagnosticJournal>();
+        using (DiagnosticJournal.Enter(await journal.CaptureAsync(Tester, lease.RequestId, lease.RequestId, lease.Attempt, default)))
+            Assert.True(await services.GetRequiredService<LearningRequestProcessor>().ProcessAsync(lease, 3, default));
+        using var writer = ActivatorUtilities.CreateInstance<DiagnosticWriter>(services);
+        await writer.StartAsync(default);
+        await EventuallyAsync(async () =>
+        {
+            await using var observer = Open();
+            return await observer.Set<DiagnosticEvent>().AnyAsync(row => row.RequestId == lease.RequestId &&
+                row.Code == "answer_followup_proposed");
+        });
+        await writer.StopAsync(default);
+
+        var export = await services.GetRequiredService<DiagnosticExportReader>().BuildAsync(Job(DiagnosticExportMode.Last), default);
+        using var json = JsonDocument.Parse(export.Bytes!);
+        var decision = Assert.Single(json.RootElement.GetProperty("timeline").EnumerateArray(),
+            row => row.GetProperty("code").GetString() == "answer_followup_proposed");
+        var detail = decision.GetProperty("data").GetProperty("detail");
+        Assert.Equal("NextMaterialUnavailable", detail.GetProperty("fallback").GetString());
+        Assert.Equal("Independent", detail.GetProperty("assistance").GetString());
+        Assert.DoesNotContain("A response used only for this test.", detail.GetRawText());
+        await using var saved = Open();
+        Assert.Equal(lessonId, Assert.Single(await saved.Set<LearningEvidence>().ToListAsync()).LessonId);
+    }
+
+    private sealed class FailingContinuationTeacher : ILessonTeacher
+    {
+        public Task<LessonMaterial> GenerateAsync(LessonRequest request, CancellationToken token) =>
+            throw new LessonProviderException(LessonProviderFailure.PermanentHttpError);
+        public Task<LessonAssessment> AssessAsync(Lesson lesson, string answer, CancellationToken token) =>
+            Task.FromResult(new LessonAssessment("The claim was correct.", true));
+        public Task<LessonExplanation> ExplainAsync(Lesson lesson, string request, LessonInteractionKind kind, CancellationToken token) =>
+            throw new InvalidOperationException();
+    }
+
     private sealed class WaitingTeacher : ILessonTeacher
     {
         public async Task<LessonMaterial> GenerateAsync(LessonRequest request, CancellationToken token)

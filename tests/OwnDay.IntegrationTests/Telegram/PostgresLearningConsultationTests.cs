@@ -297,10 +297,12 @@ public sealed partial class PostgresLearningProviderTests
         Assert.Equal(0, probe.Calls);
     }
 
-    [Fact]
-    public async Task Post_ConsultationPlannerFails_PreservesDraftAndExplicitRetryCreatesOnce()
+    [Theory]
+    [InlineData(LessonProviderFailure.HttpError)]
+    [InlineData(LessonProviderFailure.PermanentHttpError)]
+    public async Task Post_ConsultationPlannerFails_PreservesDraftAndExplicitRetryCreatesOnce(LessonProviderFailure failure)
     {
-        var failed = new Probe("") { FailureKind = "plan" };
+        var failed = new Probe("") { FailureKind = "plan", FailureReason = failure };
         using (var host = ConsultationHost(failed))
         using (var client = host.CreateClient())
         {
@@ -315,7 +317,12 @@ public sealed partial class PostgresLearningProviderTests
             await WaitAllPublicAsync(3);
             await using var db = Open();
             Assert.Empty(await db.Set<LearningProgram>().ToListAsync());
-            Assert.Equal("Начинаю с нуля", (await db.Set<DialogueContext>().SingleAsync()).Consultation!.Experience);
+            var draft = (await db.Set<DialogueContext>().SingleAsync()).Consultation!;
+            Assert.Equal("Начинаю с нуля", draft.Experience);
+            Assert.Equal("Хочу читать рабочие письма", draft.OriginalGoal);
+            Assert.Equal("Переписка с коллегами", draft.PracticalUse);
+            if (failure == LessonProviderFailure.PermanentHttpError)
+                Assert.Equal(1, failed.KindCalls["plan"]);
         }
         var probe = new Probe("");
         using (var host = ConsultationHost(probe))

@@ -33,6 +33,19 @@ The buffer is process local and bounded. A separate writer stores batches and ba
 
 Useful event codes include `request_received`, `request_queued`, `request_claimed`, `request_reclaimed`, `decision_proposed`, `decision_rejected`, `state_change_proposed`, `state_change_committed`, `state_change_rolled_back`, `commit_outcome_unknown`, `llm_call_started`, `llm_response_parsed`, `llm_validation_failed`, `provider_retry_scheduled`, `reply_formed`, `outbox_committed`, `outbox_claimed`, `telegram_send_started`, `telegram_api_acknowledged` and `telegram_retry_scheduled`. Telegram acknowledgement denotes API acceptance. Learning completion denotes a committed outcome and may be a rejection or failure. Queue wait is elapsed time between receipt and claim. Stage execution uses a monotonic clock.
 
+`answer_followup_proposed` records lesson identifiers, the continuation decision,
+criterion results, assistance and evidence kind. It includes a reason when
+continuation generation is unavailable or the route has changed. Check the
+correlated commit events to see whether prepared changes became durable.
+Learning outbox events identify `send_message`, `edit_keyboard` and
+`remove_keyboard`. Keyboard removal uses an empty text field and null markup.
+
+`programSkillLinks` contains confirmed cross-program skill identities.
+Ordinary route topics resolve their skill through the associated lesson and its
+evidence. The selected progress snapshot includes credit and goal confirmation
+independently. A provider HTTP 401 is a permanent response for the current
+invocation. The status alone does not identify the credential or access issue.
+
 Start an investigation with `/export last`. Match the receipt and current request status using its ID. Follow the attempt numbers and provider invocation IDs across retries and correlate the decision with the transaction outcome. Use the outbox message ID to trace delivery through the Telegram API acknowledgement. If the timeline has gaps, consult the current snapshot and its completeness statuses. Use `/export recent` when the incident spans multiple requests.
 
 New provider failures during subject diagnostics are recorded as `diagnostic_provider_unavailable`. Older `diagnostic_reply` outcomes may include provider failures because those requests used the same outcome code for both results.

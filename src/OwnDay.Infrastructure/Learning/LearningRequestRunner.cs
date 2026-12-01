@@ -220,7 +220,7 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
                 curriculum: services.GetRequiredService<ICurriculumStore>()),
             CreateCurriculum(services, session));
 
-    private static async Task<LearningRequestExecution> ExecuteChoiceAsync(IServiceProvider services, OwnDayDbContext db,
+    private async Task<LearningRequestExecution> ExecuteChoiceAsync(IServiceProvider services, OwnDayDbContext db,
         LearningRequest request, LearningProviderSession session, bool? russian, CancellationToken token)
     {
         ChoiceInput? input;
@@ -235,7 +235,7 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
     private static async Task<DateTimeOffset> NowAsync(OwnDayDbContext db, CancellationToken token) =>
         new(await db.Database.SqlQuery<DateTime>($"SELECT clock_timestamp() AS \"Value\"").SingleAsync(token));
 
-    private static async Task<LearningRequestExecution> ExecuteActionAsync(IServiceProvider services, OwnDayDbContext db,
+    private async Task<LearningRequestExecution> ExecuteActionAsync(IServiceProvider services, OwnDayDbContext db,
         LearningRequest request, LearningProviderSession session, TelegramLearningCommandHandler handler,
         LearningRequestProcessingOptions processing, bool? russian, CancellationToken token)
     {
@@ -278,7 +278,7 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
         [russian ? "Это действие больше недоступно. Откройте последнее сообщение или напишите «Продолжим»."
             : "This action is out of date. Use the latest message or write “continue”."]);
 
-    private static async Task<LearningRequestExecution> ApplyChoiceAsync(IServiceProvider services,
+    private async Task<LearningRequestExecution> ApplyChoiceAsync(IServiceProvider services,
         LearningRequest request, LearningProviderSession session, ChoiceInput input, LearningAction? action, DateTimeOffset now,
         bool? russian, CancellationToken token)
     {
@@ -300,11 +300,14 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
             : new LearningAnswerFollowUp.None();
         var replies = TelegramLearningPresenter.RenderAnswerWithFollowUp(reply, followUp,
             russian ?? (lesson is not null && MarketLearningContent.InRussian(lesson.Theory)), russian);
+        Lesson? next = null;
         if (followUp is LearningAnswerFollowUp.Lesson or LearningAnswerFollowUp.Route or LearningAnswerFollowUp.Practice { Value.Lesson: not null })
         {
             var context = await services.GetRequiredService<IDialogueStore>().FindAsync(request.UserId, token);
-            context!.Synchronize(await lessons.FindActiveAsync(request.UserId, token), now, turn.SourceOrder);
+            next = await lessons.FindActiveAsync(request.UserId, token);
+            context!.Synchronize(next, now, turn.SourceOrder);
         }
+        if (application.AttemptRecorded) TraceAnswerDecision(lesson, reply, followUp, next);
         if (action is not null && request.SourceMessageId is { } source)
         {
             if (input.Action == ChoiceAction.Toggle && application.Reply is LearningResult.ChoiceReply { Message.Length: 0, Prompt: not null })
@@ -316,7 +319,7 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
         return new("choice_reply", replies);
     }
 
-    private static async Task<LearningRequestExecution> ExecuteDialogueAsync(IServiceProvider services, OwnDayDbContext db,
+    private async Task<LearningRequestExecution> ExecuteDialogueAsync(IServiceProvider services, OwnDayDbContext db,
         LearningRequest request, LearningProviderSession session, TelegramLearningCommandHandler handler,
         LearningRequestProcessingOptions processing, bool? russian, CancellationToken token, LearningActionInput? actionInput = null)
     {
@@ -582,6 +585,8 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
             var result = await handler.ExecuteLessonAsync(new("answer", decision.Arguments, request.UserId), token);
             var followUp = await CreatePractice(services, session).AfterAnswerAsync(lesson, result, session, token);
             replies = TelegramLearningPresenter.RenderAnswerWithFollowUp(result, followUp, languageIsRussian, russian);
+            TraceAnswerDecision(lesson, result, followUp, db.Set<Lesson>().Local.SingleOrDefault(value =>
+                value.UserId == request.UserId && value.Status is LessonStatus.AwaitingAnswer or LessonStatus.Paused));
         }
         else if (operation == DialogueOperationKind.PracticeLastSkill)
         {
@@ -612,6 +617,40 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
 
     private static IReadOnlyList<TelegramLearningReply> Introduce(bool introduce, IReadOnlyList<TelegramLearningReply> replies, bool english = false) => introduce
         ? [english ? TelegramDialoguePresenter.EnglishIntroduction : TelegramDialoguePresenter.Introduction, .. replies] : replies;
+
+    private void TraceAnswerDecision(Lesson? lesson, LearningResult result, LearningAnswerFollowUp followUp, Lesson? next)
+    {
+        if (lesson is null || journal is null) return;
+        var continuation = result switch
+        {
+            LearningResult.Assessment assessment => assessment.Continuation,
+            LearningResult.ChoiceReply choice => choice.Continuation,
+            _ => null
+        };
+        var outcome = followUp switch
+        {
+            LearningAnswerFollowUp.Route { Value: CurriculumResult.RouteCompleted } => "route_complete",
+            LearningAnswerFollowUp.Route => "route_progression",
+            LearningAnswerFollowUp.Lesson => "skill_practice",
+            LearningAnswerFollowUp.Practice => "bounded_practice",
+            _ when lesson.GoalAssessmentRouteVersion != null => "goal_assessment",
+            _ when lesson.IsReview => "spaced_review",
+            _ => "no_follow_up"
+        };
+        journal.Write("learning", "answer_followup_proposed", new(Kind: outcome, Status: lesson.Status.ToString()), entity: lesson.Id,
+            detail: () => new
+            {
+                lesson.ProgramId, lesson.PracticeProgramId, lesson.RouteVersion, lesson.GoalAssessmentRouteVersion,
+                nextLessonId = next?.Id, nextProgramId = next?.ProgramId, nextRouteVersion = next?.RouteVersion,
+                nextTheoryPending = next?.ExercisePending,
+                continuation = continuation?.ToString(), fallback = (followUp as LearningAnswerFollowUp.None)?.Failure?.ToString(),
+                practiceResult = (followUp as LearningAnswerFollowUp.Practice)?.Value.Kind.ToString(),
+                criteria = lesson.RubricEvaluation?.Assessment.Criteria.Select(criterion => criterion.Result.ToString()).ToArray(),
+                assistance = lesson.Assistance.ToString(), evidenceKind = lesson.Choice is not null ? ExerciseEvidenceKind.Recognition.ToString()
+                    : lesson.AssessmentContent?.StructuredRubric?.Kind.ToString(),
+                assessmentSource = lesson.Choice is not null ? "choice_key" : "semantic_assessment"
+            });
+    }
 
     private static DialogueOperationKind CommandKind(string name) => name switch
     {

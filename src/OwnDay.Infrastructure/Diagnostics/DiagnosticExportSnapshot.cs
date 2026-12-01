@@ -37,9 +37,13 @@ internal sealed partial class DiagnosticExportReader
             if (program is null) return new { selected = false };
             var version = program.CurrentRoute.Version;
             var completed = await curriculum.CompletedTopicsAsync(owner, program.Id, version, token);
+            var finalAssessmentAvailable = program.CanAssessGoal(completed);
+            var goalConfirmed = finalAssessmentAvailable &&
+                (await curriculum.GoalAssessmentsAsync(owner, program.Id, version, token)).Confirmed;
             return new
             {
                 selected = true, program.Id, routeVersion = version, total = program.CurrentRoute.Topics.Count,
+                finalAssessmentAvailable = finalAssessmentAvailable && !goalConfirmed, goalConfirmed,
                 completedTopics = program.CurrentRoute.Topics.Where(topic => completed.Contains(topic.Code)).Select(topic => text.Filter(topic.Code)).ToArray()
             };
         }, token);
@@ -64,6 +68,7 @@ internal sealed partial class DiagnosticExportReader
         {
             row.Id, row.Status, row.SuspendedFrom, row.SuspendedForProgramId, row.ProgramId, row.PracticeProgramId,
             row.RouteVersion, topicCode = text.Filter(row.TopicCode), row.SkillId, row.ProjectActionId, row.IsReview,
+            row.GoalAssessmentRouteVersion, row.GoalAssessmentAttempt,
             topic = text.Filter(row.Topic), theory = text.Filter(row.Theory), question = text.Filter(row.Question),
             answer = text.Filter(row.Answer), feedback = text.Filter(row.Feedback), expectedAnswer = text.Filter(row.ExpectedAnswer),
             row.ReferenceKind, row.AssessmentStatus, row.IsCorrect, row.AiIsCorrect, row.DeterministicIsCorrect,

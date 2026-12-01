@@ -6,6 +6,7 @@ using OwnDay.Application.Learning.Requests;
 namespace OwnDay.Application.Learning;
 
 public enum PracticeReplyKind { Unavailable, NeedProgram, NeedDiagnosis, Current, ReadyNext, Paused, Stopped, Completed, ProviderUnavailable }
+public enum LearningFollowUpFailure { RouteChanged, NextMaterialUnavailable }
 public sealed record LearningPracticeResult(PracticeReplyKind Kind, LearningPractice? Practice = null, LearningResult? Lesson = null)
 {
     public Guid? RetryLessonId { get; init; }
@@ -15,7 +16,7 @@ public abstract record LearningAnswerFollowUp
 {
     private LearningAnswerFollowUp() { }
 
-    public sealed record None : LearningAnswerFollowUp;
+    public sealed record None(LearningFollowUpFailure? Failure = null) : LearningAnswerFollowUp;
     public sealed record Lesson(LearningResult.Material Value) : LearningAnswerFollowUp;
     public sealed record Route(CurriculumResult Value) : LearningAnswerFollowUp;
     public sealed record Practice(LearningPracticeResult Value) : LearningAnswerFollowUp;
@@ -46,19 +47,21 @@ public sealed class LearningPracticeService(ICurriculumStore programs, ILessonSt
             return new LearningAnswerFollowUp.None();
         if (answered.ProgramId is { } routeProgram &&
             answered.RouteVersion != (await programs.FindAsync(answered.UserId, routeProgram, token))?.CurrentRoute.Version)
-            return new LearningAnswerFollowUp.None();
+            return new LearningAnswerFollowUp.None(LearningFollowUpFailure.RouteChanged);
 
         provider.BeginContinuation();
         if (continuation == LearningContinuation.NextTopic && answered.ProgramId is { } programId)
         {
             var route = await curriculum.NextAsync(answered.UserId, programId, token, answered.Question);
             return route is CurriculumResult.Lesson or CurriculumResult.Adapted or CurriculumResult.RouteCompleted
-                ? new LearningAnswerFollowUp.Route(route) : new LearningAnswerFollowUp.None();
+                ? new LearningAnswerFollowUp.Route(route)
+                : new LearningAnswerFollowUp.None(route is CurriculumResult.ProviderUnavailable ? LearningFollowUpFailure.NextMaterialUnavailable : null);
         }
         if (answered.SkillId is not { } skillId) return new LearningAnswerFollowUp.None();
         var lesson = await learning.PracticeAfterAnswerAsync(answered, skillId, token);
         return lesson is LearningResult.Material material
-            ? new LearningAnswerFollowUp.Lesson(material) : new LearningAnswerFollowUp.None();
+            ? new LearningAnswerFollowUp.Lesson(material)
+            : new LearningAnswerFollowUp.None(lesson is LearningResult.ProviderUnavailable ? LearningFollowUpFailure.NextMaterialUnavailable : null);
     }
 
     public async Task<LearningPracticeResult> ExecuteAsync(UserId user, DialogueOperationKind operation, string arguments, CancellationToken token,
