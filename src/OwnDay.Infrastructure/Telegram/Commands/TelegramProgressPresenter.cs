@@ -10,13 +10,19 @@ public static class TelegramProgressPresenter
     {
         var program = report.Program;
         var route = program.CurrentRoute;
+        var goalStatus = report.GoalAssessment switch
+        {
+            GoalAssessmentStatus.Confirmed => "confirmed by the final assessment",
+            GoalAssessmentStatus.Available => "final assessment available via /learn_next",
+            _ => "awaiting direct verification"
+        };
         var entries = new List<string>
         {
             $"Goal: {TelegramCurriculumPresenter.DisplayGoal(program.Goal)}\nProgram: {program.Id}\nDiscipline: {program.Discipline}\n" +
             $"Selected: {report.Selected}; priority: {program.Priority}\nRoute v{route.Version}: {route.Reason}\n" +
             $"Diagnosis: {(program.DiagnosticPending ? "pending" : "finished or skipped")}\n" +
             $"Route questions credited: {report.Topics.Count(t => t.Completed)}/{report.Topics.Count}.\n" +
-            (program.GoalCriterion is { } criterion ? $"Practical goal criterion: {TelegramCurriculumPresenter.DisplayGoal(criterion)}\nPractical goal: awaiting direct verification.\n" : "") +
+            (program.GoalCriterion is { } criterion ? $"Practical goal criterion: {TelegramCurriculumPresenter.DisplayGoal(criterion)}\nPractical goal: {goalStatus}.\n" : "") +
             $"/learn_select {program.Id}",
             "Skill estimates use distinct assessed answers across all routes and confirmed shared identities. " +
             string.Join(" ", Enum.GetValues<SkillMastery>().Select(TelegramSkillMasteryText.Explain)) + " " +

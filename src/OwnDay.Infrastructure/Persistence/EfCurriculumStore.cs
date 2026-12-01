@@ -69,5 +69,22 @@ public sealed class EfCurriculumStore(OwnDayDbContext db) : ICurriculumStore
         return stored.Concat(justAssessed.Select(l => l.TopicCode!)).ToHashSet(StringComparer.Ordinal);
     }
 
+    public async Task<GoalAssessmentHistory> GoalAssessmentsAsync(UserId user, Guid programId, int version, CancellationToken token)
+    {
+        var attempts = db.Set<Lesson>().Where(lesson => lesson.UserId == user && lesson.PracticeProgramId == programId &&
+            lesson.GoalAssessmentRouteVersion == version);
+        var evidence = db.Set<LearningEvidence>().Where(item => item.UserId == user);
+        var confirmed = await (from lesson in attempts
+            join item in evidence on lesson.Id equals item.LessonId
+            where item.Assistance == AnswerAssistance.Independent && (item.ReassessmentCredit ?? item.AssessedCorrect)
+            select item.LessonId).AnyAsync(token);
+        var history = await (from lesson in attempts
+            join item in evidence on lesson.Id equals item.LessonId into answers
+            from item in answers.DefaultIfEmpty()
+            orderby item.ObservedAt descending, lesson.Id descending
+            select new { lesson.Question, lesson.SkillId }).Take(3).ToArrayAsync(token);
+        return new(confirmed, history.FirstOrDefault()?.SkillId, history.Select(item => item.Question).ToArray());
+    }
+
     public void Add(LearningProgram program) => db.Set<LearningProgram>().Add(program);
 }

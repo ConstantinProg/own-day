@@ -78,7 +78,7 @@ public sealed class AssessmentReviewService(IAssessmentReviewStore attempts, IKn
         var reviewedAt = clock.GetUtcNow();
         var revision = evidence.Review(version, operationId, parts[2],
             reviewedAt < evidence.ObservedAt ? evidence.ObservedAt : reviewedAt, primary, verification);
-        if (revision.Outcome == AssessmentReviewOutcome.Changed)
+        if (revision.Outcome == AssessmentReviewOutcome.Changed && attempt.Lesson.GoalAssessmentRouteVersion is null)
         {
             var recalculated = ReviewSchedule.Reconstruct(history.Select(item => item.LessonId == evidence.LessonId ? evidence : item))!;
             if (schedule is null) knowledge.Add(recalculated);

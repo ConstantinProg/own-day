@@ -62,6 +62,15 @@ public static class TelegramCurriculumPresenter
         CurriculumResult.ProjectNotFound => ["Project not found for this user. /projects"],
         CurriculumResult.InvalidTransition => [inRussian == true ? "Диагностика уже завершена. /learn_route · /learn_next"
             : "Diagnosis has already ended. /learn_route · /learn_next"],
+        CurriculumResult.RouteCompleted { GoalAssessment: GoalAssessmentStatus.Available } => [TelegramLearningReply.WithActions(
+            inRussian == false
+                ? "There are no more topics available on this route. Write “next” to try the final assessment of your goal."
+                : "В текущем маршруте больше нет доступных тем. Напишите «Дальше», чтобы открыть итоговую проверку цели.",
+            [new(LearningActionKind.Next), new(LearningActionKind.Progress)], inRussian ?? true)],
+        CurriculumResult.RouteCompleted { GoalAssessment: GoalAssessmentStatus.Confirmed } => [TelegramLearningReply.WithActions(
+            inRussian == false ? "The route is complete. Your practical goal has been confirmed in the final assessment."
+                : "Маршрут пройден. Практическая цель подтверждена итоговой проверкой.",
+            [new(LearningActionKind.Progress)], inRussian ?? true)],
         CurriculumResult.RouteCompleted => [TelegramLearningReply.WithActions(
             inRussian == false ? "There are no more topics available on this route. Use /learn_progress or /learn_route tree."
                 : "В текущем маршруте больше нет доступных тем. Текстом — /learn_progress или /learn_route tree.",

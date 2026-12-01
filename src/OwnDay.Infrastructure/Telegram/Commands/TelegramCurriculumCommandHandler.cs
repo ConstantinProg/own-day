@@ -84,7 +84,7 @@ public sealed class TelegramCurriculumCommandHandler(CurriculumService service)
             if (!string.IsNullOrWhiteSpace(command.Arguments)) return TelegramCurriculumPresenter.Render(new CurriculumResult.InvalidInput(), inRussian);
             result = command.Name switch
             {
-                "learn_next" => await service.NextAsync(command.UserId, token),
+                "learn_next" => await service.NextAsync(command.UserId, token, startGoalAssessment: true),
                 "learn_adapt" => await service.AdaptAsync(command.UserId, token),
                 "learn_links" => await service.LinksAsync(command.UserId, token),
                 _ => await service.ShowAsync(command.UserId, token)

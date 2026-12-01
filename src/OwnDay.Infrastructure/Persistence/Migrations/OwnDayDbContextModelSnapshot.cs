@@ -1150,6 +1150,7 @@ public partial class OwnDayDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("ReferenceKind").HasColumnType("integer");
                 b.Property<Guid?>("PracticeProgramId").HasColumnType("uuid");
+                b.Property<int?>("GoalAssessmentRouteVersion").HasColumnType("integer");
 
                 b.Property<string>("Provenance")
                     .HasColumnType("jsonb");

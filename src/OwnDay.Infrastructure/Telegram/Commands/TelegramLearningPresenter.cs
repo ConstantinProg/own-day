@@ -130,7 +130,14 @@ public static class TelegramLearningPresenter
         };
         var review = showReview && (assessment.Criteria is not null || !assessment.IsCorrect)
             ? russian ? "\nМожно спросить «почему такая оценка»." : "\nYou can ask “why this result?”." : "";
-        return verdict + "\n" + assessment.Feedback + assistance + next + review;
+        var goal = assessment.GoalConfirmed switch
+        {
+            true => russian ? "\nПрактическая цель подтверждена." : "\nYour practical goal has been confirmed.",
+            false => russian ? "\nЦель пока не подтверждена. Напишите «Дальше», чтобы попробовать новую итоговую задачу."
+                : "\nYour goal is still awaiting confirmation. Write “next” to try a fresh final task.",
+            null => ""
+        };
+        return verdict + "\n" + assessment.Feedback + assistance + goal + next + review;
     }
 
     private static IReadOnlyList<TelegramLearningReply> RenderMaterial(LearningResult.Material material, bool? inRussian)

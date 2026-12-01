@@ -82,7 +82,7 @@ public sealed partial class KnowledgeService(IKnowledgeStore store, TimeProvider
     {
         Validate(lesson.UserId, token);
         var evidence = LearningEvidence.FromAnswer(lesson, clock.GetUtcNow(), source);
-        if (evidence.AssessmentStatus == AnswerAssessmentStatus.Inconclusive)
+        if (lesson.GoalAssessmentRouteVersion is not null || evidence.AssessmentStatus == AnswerAssessmentStatus.Inconclusive)
         {
             store.Add(evidence);
             return evidence;

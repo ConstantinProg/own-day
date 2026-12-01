@@ -19,6 +19,7 @@ public interface ICurriculumStore
     Task<IReadOnlyList<LearningProgram>> ListAsync(UserId user, int offset, int limit, CancellationToken token);
     Task SelectAsync(LearningProgram program, CancellationToken token);
     Task<IReadOnlySet<string>> CompletedTopicsAsync(UserId user, Guid programId, int version, CancellationToken token);
+    Task<GoalAssessmentHistory> GoalAssessmentsAsync(UserId user, Guid programId, int version, CancellationToken token);
     void Add(LearningProgram program);
 }
 
@@ -53,7 +54,7 @@ public abstract record CurriculumResult
     public sealed record ProjectNotFound : CurriculumResult;
     public sealed record NoProgram : CurriculumResult;
     public sealed record InvalidTransition : CurriculumResult;
-    public sealed record RouteCompleted : CurriculumResult;
+    public sealed record RouteCompleted(GoalAssessmentStatus GoalAssessment = GoalAssessmentStatus.Unavailable) : CurriculumResult;
     public sealed record ProviderUnavailable : CurriculumResult;
     public sealed record Programs(IReadOnlyList<LearningProgram> Items, int Page, bool HasNext) : CurriculumResult;
     public sealed record ProgramNotFound : CurriculumResult;
@@ -306,7 +307,8 @@ public sealed partial class CurriculumService(ICurriculumStore store, ICurriculu
         return new CurriculumResult.Program(program);
     }
 
-    public Task<CurriculumResult> NextAsync(UserId user, CancellationToken token) => StartLessonAsync(user, LessonSelection.Next, null, token);
+    public Task<CurriculumResult> NextAsync(UserId user, CancellationToken token, bool startGoalAssessment = false) =>
+        StartLessonAsync(user, LessonSelection.Next, null, token, startGoalAssessment: startGoalAssessment);
 
     public Task<Lesson?> PreviousTopicAsync(UserId user, Guid programId, string? currentTopic, CancellationToken token)
     {
@@ -379,7 +381,7 @@ public sealed partial class CurriculumService(ICurriculumStore store, ICurriculu
     }
 
     private async Task<CurriculumResult> StartLessonAsync(UserId user, LessonSelection selection, string? focus, CancellationToken token,
-        LearningProgram? target = null, string? answeredQuestion = null)
+        LearningProgram? target = null, string? answeredQuestion = null, bool startGoalAssessment = false)
     {
         ValidateUser(user, token);
         var program = target ?? await store.FindAsync(user, token);
@@ -417,7 +419,7 @@ public sealed partial class CurriculumService(ICurriculumStore store, ICurriculu
             if (topic is null || !route.IsSkipped(topic.Code) && !route.PrerequisitesSatisfied(topic, completed))
                 return new CurriculumResult.InvalidInput();
         }
-        if (topic is null) return new CurriculumResult.RouteCompleted();
+        if (topic is null) return await ContinueCompletedRouteAsync(program, completed, startGoalAssessment, token);
         try
         {
             var status = await knowledge.TopicStatusAsync(user, program.Id, program.CurrentRoute.Version, topic.Code, token);

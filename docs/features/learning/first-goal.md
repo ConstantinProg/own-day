@@ -48,3 +48,18 @@ any draft exists; retain the schema and use compatible code for rollback.
 The initial authored diagnostic/content, live classification quality, external
 pilot wording and Telegram Desktop/NVDA acceptance remain separate gates. No
 notifications are enabled by consultation or by accepting a diagnostic offer.
+
+## Final assessment
+
+When every topic on the current route has credit and the program has a practical
+criterion, the route completion message offers a final assessment. “Next” or
+`/learn_next` opens a new application case based on the saved criterion and the
+credited topics. The check uses the standard open exercise and assessment
+history. Its feedback and progress report distinguish route credit from
+confirmation of the practical goal. Independent correct evidence confirms the
+goal for that route version. After an incorrect or assisted result, the learner
+can ask for a new case. Individual skill reviews keep their own schedules.
+
+The additive goal-assessment migration scopes these lessons to their route.
+After such a lesson is stored, retain the schema and use a compatible reader
+for rollback.

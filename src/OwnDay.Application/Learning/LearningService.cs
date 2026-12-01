@@ -21,6 +21,8 @@ public sealed record LessonProgramContext(string Discipline, string Goal, string
     public DiagnosticStartingLevel? StartingLevel { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? PracticalUse { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? GoalCriterion { get; init; }
 
     [System.Text.Json.Serialization.JsonIgnore]
     public string? StartingLevelSource { get; init; }
@@ -55,6 +57,8 @@ public sealed record LessonRequest(string Topic, LessonProgramContext? Program =
     public ExerciseEvidenceKind? PracticeEvidenceKind { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string[]? PreviousQuestions { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? GoalAssessmentTopics { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public ChoiceFormat? PreferredChoice { get; init; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
@@ -162,6 +166,7 @@ public abstract record LearningResult
         public Guid? IndependentPracticeSkillId { get; init; }
         public Guid? LessonId { get; init; }
         public LearningContinuation? Continuation { get; init; }
+        public bool? GoalConfirmed { get; init; }
     }
     public sealed record InvalidTopic : LearningResult;
     public sealed record InvalidAnswer : LearningResult;
@@ -316,7 +321,8 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
         }
         else active.Complete(answer, result.Feedback, result.IsCorrect);
         var evidence = await knowledge.RecordAnswerAsync(active, result.Source, token);
-        var state = !active.IsReview && evidence is { AssessedCorrect: true, RubricEvidence: not null }
+        var isGoalAssessment = active.GoalAssessmentRouteVersion is not null;
+        var state = !active.IsReview && !isGoalAssessment && evidence is { AssessedCorrect: true, RubricEvidence: not null }
             ? await knowledge.StateWithAnswerAsync(evidence, token) : null;
         return new LearningResult.Assessment(result.Feedback)
         {
@@ -324,7 +330,8 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
             Assistance = active.Assistance,
             IsCorrect = evidence.AssessedCorrect,
             InRussian = MarketLearningContent.InRussian(active.Theory),
-            Continuation = active.IsReview ? null : state switch
+            GoalConfirmed = isGoalAssessment ? await IsCurrentGoalConfirmedAsync(active, evidence, token) : null,
+            Continuation = active.IsReview || isGoalAssessment ? null : state switch
             {
                 _ when evidence.AssessedCorrect && active.ProgramId is not null => LearningContinuation.NextTopic,
                 { Mastery: SkillMastery.Demonstrated or SkillMastery.Developing,
@@ -336,7 +343,7 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
                 _ => null
             },
             LessonId = active.Id,
-            IndependentPracticeSkillId = active.IsCorrect == true && active.Assistance == AnswerAssistance.Assisted ? active.SkillId : null,
+            IndependentPracticeSkillId = !isGoalAssessment && active.IsCorrect == true && active.Assistance == AnswerAssistance.Assisted ? active.SkillId : null,
             Criteria = assessmentContent?.StructuredRubric is { } publishedRubric && active.RubricEvaluation is { } evaluation
                 ? publishedRubric.Criteria.Select(criterion =>
                 {
@@ -345,6 +352,17 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
                 }).ToArray()
                 : null
         };
+    }
+
+    private async Task<bool> IsCurrentGoalConfirmedAsync(Lesson lesson, LearningEvidence evidence, CancellationToken token)
+    {
+        if (!evidence.AssessedCorrect || evidence.Assistance != AnswerAssistance.Independent ||
+            curriculum is null || lesson.PracticeProgramId is not { } programId)
+            return false;
+        var program = await curriculum.FindAsync(lesson.UserId, programId, token);
+        if (program is null || program.CurrentRoute.Version != lesson.GoalAssessmentRouteVersion) return false;
+        var topics = await curriculum.CompletedTopicsAsync(lesson.UserId, programId, program.CurrentRoute.Version, token);
+        return program.CanAssessGoal(topics);
     }
 
     public async Task<LearningResult> PauseAsync(UserId user, CancellationToken token)

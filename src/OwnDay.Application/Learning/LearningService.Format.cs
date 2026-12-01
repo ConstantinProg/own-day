@@ -20,7 +20,7 @@ public sealed partial class LearningService
         };
         var requiredKind = active.IsReview ? ExerciseEvidenceKind.Retrieval : active.AssessmentContent?.StructuredRubric?.Kind;
         if (requiredKind == ExerciseEvidenceKind.Recognition) requiredKind = null;
-        if (active.Transfer is not null || active.ProjectActionId is not null || active.ExpectedAnswer is not null ||
+        if (active.Transfer is not null || active.ProjectActionId is not null || active.GoalAssessmentRouteVersion is not null || active.ExpectedAnswer is not null ||
             active.Content is { Id: not LearningContent.GeneratedExerciseId } || choice is not null && requiredKind is not null)
             return new LearningResult.FormatUnavailable();
         if (choice is not null && active.Choice?.Exercise.Format == choice && !active.Choice.SolutionSeen)

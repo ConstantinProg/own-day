@@ -8,7 +8,10 @@ public sealed record TopicProgress(CurriculumTopic Topic, bool Completed, bool A
     SkillStatus? Status, bool ReviewDue, ProgramSkillLink? Link);
 
 public sealed record LearningProgress(LearningProgram Program, bool Selected, Project? Project,
-    IReadOnlyList<TopicProgress> Topics, int Page, bool HasNext);
+    IReadOnlyList<TopicProgress> Topics, int Page, bool HasNext)
+{
+    public GoalAssessmentStatus GoalAssessment { get; init; }
+}
 
 public sealed partial class CurriculumService
 {
@@ -35,6 +38,13 @@ public sealed partial class CurriculumService
                 status?.Review is not null && knowledge.IsDue(status.Review),
                 links.SingleOrDefault(link => link.TopicCode == topic.Code));
         }).ToArray();
-        return new CurriculumResult.Progress(new(program, selected?.Id == program.Id, project, topics, page, programs.Count > 1));
+        var goal = GoalAssessmentStatus.Unavailable;
+        if (program.CanAssessGoal(completed))
+            goal = (await store.GoalAssessmentsAsync(user, program.Id, program.CurrentRoute.Version, token)).Confirmed
+                ? GoalAssessmentStatus.Confirmed : GoalAssessmentStatus.Available;
+        return new CurriculumResult.Progress(new LearningProgress(program, selected?.Id == program.Id, project, topics, page, programs.Count > 1)
+        {
+            GoalAssessment = goal
+        });
     }
 }

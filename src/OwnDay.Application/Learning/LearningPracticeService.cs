@@ -71,6 +71,7 @@ public sealed class LearningPracticeService(ICurriculumStore programs, ILessonSt
         var active = await lessons.FindActiveAsync(user, token);
         if (operation == DialogueOperationKind.BeginPractice)
         {
+            if (active?.GoalAssessmentRouteVersion is not null) return new(PracticeReplyKind.Unavailable);
             if (!int.TryParse(arguments, out var count) || count is < 1 or > 3) return new(PracticeReplyKind.Unavailable);
             var program = await programs.FindAsync(user, token);
             if (program is null) return new(PracticeReplyKind.NeedProgram);

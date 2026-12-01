@@ -678,7 +678,8 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
                         nameof(Lesson.RubricEvaluation) or nameof(Lesson.Choice) or
                         nameof(LearningEvidence.RubricEvidence) or nameof(LearningEvidence.ChoiceEvidence) or
                         nameof(LearningEvidence.ReviewHistory) or nameof(LearningEvidence.ReassessmentCredit) or nameof(CurriculumRoute.Path) or
-                        nameof(LearningPreference.ResetThrough) or nameof(LessonInteraction.ExplanationPreferences)) || entry.OriginalValues[property] is not null)
+                        nameof(LearningPreference.ResetThrough) or nameof(LessonInteraction.ExplanationPreferences) or
+                        nameof(Lesson.GoalAssessmentRouteVersion)) || entry.OriginalValues[property] is not null)
                     .Where(property => entry.Entity is not Lesson || property.Name != nameof(Lesson.RecognitionOnly) ||
                         entry.OriginalValues[property] is true)
                     .Where(property => property.Name != nameof(LearningPreference.Scope) || entry.OriginalValues[property] is not "")

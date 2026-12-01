@@ -97,6 +97,9 @@ public sealed partial class LearningProgram
         DiagnosticPending = false;
     }
 
+    public bool CanAssessGoal(IReadOnlySet<string> completed) =>
+        !DiagnosticPending && GoalCriterion is not null && CurrentRoute.Topics.All(topic => completed.Contains(topic.Code));
+
     public CurriculumTopic? NextTopic(IReadOnlySet<string> completed)
     {
         if (DiagnosticPending) throw new InvalidOperationException("Finish or skip diagnosis first.");

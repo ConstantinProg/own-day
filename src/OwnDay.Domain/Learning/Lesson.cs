@@ -30,6 +30,7 @@ public sealed partial class Lesson
     public Guid? SuspendedForProgramId { get; private set; }
     public Guid? ProgramId { get; private set; }
     public Guid? PracticeProgramId { get; private set; }
+    public int? GoalAssessmentRouteVersion { get; private set; }
     public int? RouteVersion { get; private set; }
     public string? TopicCode { get; private set; }
     public Guid? SkillId { get; private set; }
@@ -217,6 +218,15 @@ public sealed partial class Lesson
         if (ProgramId is not null || PracticeProgramId is not null || program.UserId != UserId)
             throw new ArgumentException("Invalid practice program.", nameof(program));
         PracticeProgramId = program.Id;
+    }
+
+    public void LinkGoalAssessment(LearningProgram program, IReadOnlySet<string> completed)
+    {
+        if (IsReview || !program.CanAssessGoal(completed) || Choice is not null || ExpectedAnswer is not null ||
+            Content?.StructuredRubric is not { Version: ExerciseRubric.QuestionScopedVersion, Kind: ExerciseEvidenceKind.Application })
+            throw new ArgumentException("Goal assessment requires credited topics and an open application exercise.");
+        LinkPracticeToProgram(program);
+        GoalAssessmentRouteVersion = program.CurrentRoute.Version;
     }
 
     public void LinkToProjectAction(LearningProgram program, OwnDay.Domain.Actions.Action action)
