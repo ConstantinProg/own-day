@@ -41,6 +41,7 @@ public sealed partial class PostgresLearningProviderTests
         await using var saved = Open();
         Assert.Equal(lessonId, (await saved.Set<Lesson>().SingleAsync(item => item.Status == LessonStatus.AwaitingAnswer)).Id);
         Assert.False(await saved.Set<Lesson>().AnyAsync(item => item.GoalAssessmentRouteVersion != null));
+        Assert.Contains("/learn_finish", (await LearningMessageAsync(1)).Text);
         Assert.Equal(0, probe.Calls);
     }
 

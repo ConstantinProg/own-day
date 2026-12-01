@@ -420,7 +420,7 @@ public sealed partial class CurriculumService(ICurriculumStore store, ICurriculu
                 return new CurriculumResult.InvalidInput();
         }
         if (topic is null)
-            return active is not null ? new CurriculumResult.Lesson(LearningService.Session(active))
+            return active is not null ? new CurriculumResult.LessonInProgress()
                 : await ContinueCompletedRouteAsync(program, completed, startGoalAssessment, token);
         try
         {
