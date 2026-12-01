@@ -4,7 +4,7 @@ namespace OwnDay.Application.Learning;
 
 public enum GoalAssessmentStatus { Unavailable, Available, Confirmed }
 
-public sealed record GoalAssessmentHistory(bool Confirmed, Guid? SkillId, string[] RecentQuestions);
+public sealed record GoalAssessmentHistory(bool Confirmed, Skill? Skill, string[] RecentQuestions, int LatestAttempt);
 
 public sealed partial class CurriculumService
 {
@@ -31,9 +31,8 @@ public sealed partial class CurriculumService
             if (!AdaptiveTeaching.IsValidFollowUp(material, history.RecentQuestions, ExerciseEvidenceKind.Application))
                 return new CurriculumResult.ProviderUnavailable();
             var lesson = material.CreateLesson(program.UserId, topic);
-            lesson.LinkGoalAssessment(program, completed);
-            var skill = history.SkillId is { } skillId ? await knowledge.StatusAsync(program.UserId, skillId, token) : null;
-            if (skill is not null) lesson.LinkToSkill(skill.Skill);
+            lesson.LinkGoalAssessment(program, completed, checked(history.LatestAttempt + 1));
+            if (history.Skill is not null) lesson.LinkToSkill(history.Skill);
             else await knowledge.AttachAsync(lesson, program.GoalCriterion!, token);
             token.ThrowIfCancellationRequested();
             lessons.Add(lesson);

@@ -419,7 +419,9 @@ public sealed partial class CurriculumService(ICurriculumStore store, ICurriculu
             if (topic is null || !route.IsSkipped(topic.Code) && !route.PrerequisitesSatisfied(topic, completed))
                 return new CurriculumResult.InvalidInput();
         }
-        if (topic is null) return await ContinueCompletedRouteAsync(program, completed, startGoalAssessment, token);
+        if (topic is null)
+            return active is not null ? new CurriculumResult.Lesson(LearningService.Session(active))
+                : await ContinueCompletedRouteAsync(program, completed, startGoalAssessment, token);
         try
         {
             var status = await knowledge.TopicStatusAsync(user, program.Id, program.CurrentRoute.Version, topic.Code, token);

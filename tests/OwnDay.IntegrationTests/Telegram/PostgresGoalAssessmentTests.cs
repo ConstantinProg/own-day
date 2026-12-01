@@ -1,12 +1,49 @@
 using Microsoft.EntityFrameworkCore;
 using OwnDay.Application.Learning;
 using OwnDay.Domain.Learning;
+using OwnDay.Infrastructure.Persistence;
 using Xunit;
 
 namespace OwnDay.IntegrationTests.Telegram;
 
 public sealed partial class PostgresLearningProviderTests
 {
+    [Fact]
+    public async Task Post_FinalAssessmentWithRevealedChoiceFromReplacedRoute_KeepsTheActiveLesson()
+    {
+        Guid lessonId;
+        await using (var seed = Open())
+        {
+            var program = LearningProgram.Create(_user, "Learn fractions", "Beginner", null, "Math",
+                [new("fractions", "Fractions", [])], null, "Compare two unfamiliar fractions.");
+            var credit = Lesson.Start(_user, "Fractions", "Theory", "Compare two fractions.");
+            credit.LinkToProgram(program, "fractions");
+            credit.Complete("An explanation", "Correct", true);
+            Assert.True(program.ReviseGoal(1, new("Learn geometry", "Compare two shapes."),
+                [new("shapes", "Shapes", [])], "Switch the learning goal."));
+            var choice = ChoiceMaterial(ChoiceFormat.SingleChoice);
+            var open = Lesson.Start(_user, "Shapes", choice.Theory, choice.Question);
+            open.PublishChoice(choice.Choice!, reused: false);
+            open.LinkToProgram(program, "shapes");
+            open.RevealChoice("Published solution.");
+            lessonId = open.Id;
+            Assert.True(program.RestoreRoute(2, 1, "Restore the earlier route."));
+            seed.AddRange(program, LearningContext.Create(program), credit, open);
+            await seed.SaveChangesAsync();
+        }
+
+        var probe = new Probe("");
+        using var host = ChoiceHost(probe, new());
+        using var client = host.CreateClient();
+        await SendChoiceTextAsync(client, 1, "/next");
+        await DrainChoiceRequestsAsync(host.Services, 1);
+
+        await using var saved = Open();
+        Assert.Equal(lessonId, (await saved.Set<Lesson>().SingleAsync(item => item.Status == LessonStatus.AwaitingAnswer)).Id);
+        Assert.False(await saved.Set<Lesson>().AnyAsync(item => item.GoalAssessmentRouteVersion != null));
+        Assert.Equal(0, probe.Calls);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -87,6 +124,16 @@ public sealed partial class PostgresLearningProviderTests
         Assert.Equal(assisted ? AnswerAssistance.Assisted : AnswerAssistance.Independent,
             (await saved.Set<LearningEvidence>().SingleAsync(item => item.LessonId == completed.Id)).Assistance);
         Assert.Equal(assisted ? 2 : 1, await saved.Set<Lesson>().CountAsync(lesson => lesson.GoalAssessmentRouteVersion != null));
+        var goalHistory = await new EfCurriculumStore(saved).GoalAssessmentsAsync(_user, programId, 1, default);
+        Assert.Equal(assisted ? 2 : 1, goalHistory.LatestAttempt);
+        Assert.Equal(!assisted, goalHistory.Confirmed);
+        var skillId = completed.SkillId!.Value;
+        var generalKnowledge = new EfKnowledgeStore(saved);
+        Assert.Null(await generalKnowledge.FindAsync(_user, skillId, default));
+        Assert.DoesNotContain(await generalKnowledge.ListAsync(_user, 0, 10, default), skill => skill.Id == skillId);
+        var latestPracticeSource = await new EfLessonStore(saved).FindLatestAssessedAsync(_user, programId, default);
+        Assert.NotNull(latestPracticeSource);
+        Assert.Null(latestPracticeSource.GoalAssessmentRouteVersion);
         Assert.False(await saved.Set<ReviewSchedule>().AnyAsync(item => item.SkillId == completed.SkillId));
         Assert.Single(probe.AssessedAnswers);
         Assert.False(saved.Database.HasPendingModelChanges());

@@ -59,6 +59,7 @@ history. Its feedback and progress report distinguish route credit from
 confirmation of the practical goal. Independent correct evidence confirms the
 goal for that route version. After an incorrect or assisted result, the learner
 can ask for a new case. Individual skill reviews keep their own schedules.
+The final assessment stays out of the ordinary skill list and practice.
 
 The additive goal-assessment migration scopes these lessons to their route.
 After such a lesson is stored, retain the schema and use a compatible reader

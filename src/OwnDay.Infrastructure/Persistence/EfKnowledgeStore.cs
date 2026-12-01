@@ -7,6 +7,8 @@ namespace OwnDay.Infrastructure.Persistence;
 
 public sealed class EfKnowledgeStore(OwnDayDbContext db) : IKnowledgeStore
 {
+    private IQueryable<Skill> LearningSkills => db.Set<Skill>().Where(skill => !db.Set<Lesson>().Any(lesson =>
+        lesson.UserId == skill.UserId && lesson.SkillId == skill.Id && lesson.GoalAssessmentRouteVersion != null));
     public async Task<IReadOnlyList<LearningPreference>> PreferencesAsync(UserId user, CancellationToken token)
     {
         await db.Set<LearningPreference>().Where(p => p.UserId == user).LoadAsync(token);
@@ -78,8 +80,8 @@ public sealed class EfKnowledgeStore(OwnDayDbContext db) : IKnowledgeStore
     public async Task<Skill?> FindAsync(UserId user, Guid skillId, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        return db.Set<Skill>().Local.FirstOrDefault(s => s.UserId == user && s.Id == skillId)
-            ?? await db.Set<Skill>().SingleOrDefaultAsync(s => s.UserId == user && s.Id == skillId, token);
+        return db.Set<Skill>().Local.FirstOrDefault(s => s.UserId == user && s.Id == skillId && db.Entry(s).State == EntityState.Added)
+            ?? await LearningSkills.SingleOrDefaultAsync(s => s.UserId == user && s.Id == skillId, token);
     }
 
     public async Task<Skill?> FindTopicAsync(UserId user, Guid programId, int version, string topicCode, CancellationToken token)
@@ -102,7 +104,7 @@ public sealed class EfKnowledgeStore(OwnDayDbContext db) : IKnowledgeStore
     }
 
     public async Task<IReadOnlyList<Skill>> ListAsync(UserId user, int offset, int limit, CancellationToken token) =>
-        await db.Set<Skill>().Where(s => s.UserId == user).OrderBy(s => s.Title).ThenBy(s => s.Id).Skip(offset).Take(limit).ToListAsync(token);
+        await LearningSkills.Where(s => s.UserId == user).OrderBy(s => s.Title).ThenBy(s => s.Id).Skip(offset).Take(limit).ToListAsync(token);
 
     public async Task<IReadOnlyList<LearningEvidence>> EvidenceAsync(UserId user, Guid skillId, CancellationToken token)
     {

@@ -23,7 +23,8 @@ public sealed class EfLessonStore(OwnDayDbContext db) : ILessonStore
     public Task<Lesson?> FindLatestAssessedAsync(UserId user, Guid? programId, CancellationToken token) =>
         (from evidence in db.Set<LearningEvidence>()
          join lesson in db.Set<Lesson>() on new { evidence.LessonId, evidence.UserId } equals new { LessonId = lesson.Id, lesson.UserId }
-         where evidence.UserId == user && lesson.Status == LessonStatus.Completed && (lesson.ProgramId ?? lesson.PracticeProgramId) == programId
+         where evidence.UserId == user && lesson.Status == LessonStatus.Completed && lesson.GoalAssessmentRouteVersion == null &&
+             (lesson.ProgramId ?? lesson.PracticeProgramId) == programId
          orderby evidence.ObservedAt descending, lesson.Id descending
          select lesson).FirstOrDefaultAsync(token);
 
