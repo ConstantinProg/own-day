@@ -581,7 +581,8 @@ public sealed partial class PostgresLearningProviderTests
         var observations = await final.Set<LearningEvidence>().ToListAsync();
         Assert.Equal(1, LearnerSkillState.Evaluate(observations).PositiveAssessments);
         Assert.Contains("clearing", await new EfCurriculumStore(final).CompletedTopicsAsync(_user, fresh.ProgramId!.Value, fresh.RouteVersion!.Value, default));
-        Assert.Equal(3, generation.Count);
+        Assert.Equal(2, generation.Count);
+        Assert.Contains("В текущем маршруте больше нет доступных тем.", (await LearningMessageAsync(7)).Text);
         Assert.All(generation, request =>
         {
             Assert.Equal("Инвестиции", request.Program?.PracticalUse);

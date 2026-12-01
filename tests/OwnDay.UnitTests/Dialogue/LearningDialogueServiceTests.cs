@@ -165,14 +165,16 @@ public sealed class LearningDialogueServiceTests
     [InlineData("дальше", false, LearningPracticeStatus.Completed, DialogueOperationKind.Next, null)]
     [InlineData("дальше", false, LearningPracticeStatus.Stopped, DialogueOperationKind.Next, null)]
     [InlineData("пропустить упражнение", true, null, null, DialogueReplyKind.ConfirmFinish)]
+    [InlineData("skip exercise", true, null, null, DialogueReplyKind.NeedBinding, false)]
     public async Task Decide_RouteNavigation_RespectsAnOpenExerciseAndEndedPractice(string input, bool hasLesson,
-        LearningPracticeStatus? practice, DialogueOperationKind? expected, DialogueReplyKind? reply)
+        LearningPracticeStatus? practice, DialogueOperationKind? expected, DialogueReplyKind? reply, bool bound = true)
     {
         var lesson = hasLesson ? Lesson.Start(Owner, "Roles", "Theory", "Who submits the order?") : null;
         var context = DialogueContext.Create(Owner, lesson, Now);
         var resolver = new Resolver(LearningIntent.Ambiguous);
         var program = new DialogueProgramSnapshot(Guid.NewGuid(), "Understand markets", "Markets", 1, PracticeStatus: practice);
-        var turn = new DialogueTurn(Guid.NewGuid(), Owner, null, input, lesson?.Id, context.PromptId, Now, Now, SourceOrder: 2);
+        var turn = new DialogueTurn(Guid.NewGuid(), Owner, null, input, lesson?.Id, bound ? context.PromptId : Guid.NewGuid(),
+            Now, Now, SourceOrder: 2);
 
         var decision = await new LearningDialogueService(new Store { Context = context }, resolver)
             .DecideAsync(turn, lesson, program, Stamp, default);
@@ -181,6 +183,25 @@ public sealed class LearningDialogueServiceTests
         Assert.Equal(reply, decision.Reply?.Kind);
         Assert.Equal(0, resolver.Calls);
         Assert.Null(lesson?.Answer);
+    }
+
+    [Theory]
+    [InlineData(false, DialogueOperationKind.CompleteDiagnostic, "skip")]
+    [InlineData(true, DialogueOperationKind.Diagnose, "start")]
+    public async Task Decide_NextTopicDuringDiagnostic_UsesDiagnosticNavigation(bool english, DialogueOperationKind expected, string arguments)
+    {
+        var context = DialogueContext.Create(Owner, null, Now);
+        var program = new DialogueProgramSnapshot(Guid.NewGuid(), "Understand markets", "Markets", 1,
+            HasEnglishDiagnostic: english, PendingDiagnosticQuestion: "How are prices determined?", HasSubjectDiagnostic: !english);
+        var resolver = new Resolver(LearningIntent.Answer);
+        var turn = new DialogueTurn(Guid.NewGuid(), Owner, null, "next topic", null, context.PromptId, Now, Now, SourceOrder: 2);
+
+        var decision = await new LearningDialogueService(new Store { Context = context }, resolver)
+            .DecideAsync(turn, null, program, Stamp, default);
+
+        Assert.Equal(expected, decision.Execute);
+        Assert.Equal(arguments, decision.Arguments);
+        Assert.Equal(0, resolver.Calls);
     }
 
     private sealed record Dataset(string Version, Scenario[] Scenarios);

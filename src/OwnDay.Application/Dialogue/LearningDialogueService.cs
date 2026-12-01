@@ -94,6 +94,8 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
             (turn.ReceiptPromptId == context.PromptId || legacy && turn.ReceiptPromptId is null) &&
             (context.PromptOpenedAt is null || turn.ReceivedAt >= context.PromptOpenedAt) &&
             (context.ResponseAfterSourceOrder == 0 || turn.IsAfterSourceOrder(context.ResponseAfterSourceOrder));
+        if (command is null && lesson is not null && IsSkipExercise(normalized.TrimEnd('?')) && !bound)
+            return Reply(context, DialogueReplyKind.NeedBinding);
         if (command is null && lesson?.ExercisePending == true &&
             normalized is "к упражнению" or "практика" or "пропустить объяснение" or "start exercise" or "skip explanation")
             naturalAction = DialogueOperationKind.Next;
@@ -304,8 +306,12 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
             if (!turn.IsAfterSourceOrder(context.ResponseAfterSourceOrder)) return Reply(context, DialogueReplyKind.NeedBinding);
             if (program.PracticeStatus is LearningPracticeStatus.Running or LearningPracticeStatus.Paused)
                 return Reply(context, DialogueReplyKind.MustEndPractice);
-            return lesson is null ? new(context, DialogueOperationKind.Next, "")
-                : new(context, null, "", new(DialogueReplyKind.CurrentTopicInProgress, InEnglish: english));
+            if (lesson is not null)
+                return new(context, null, "", new(DialogueReplyKind.CurrentTopicInProgress, InEnglish: english));
+            if (program.PendingDiagnosticQuestion is not { } pendingQuestion)
+                return new(context, DialogueOperationKind.Next, "");
+            return program.HasEnglishDiagnostic ? new(context, DialogueOperationKind.Diagnose, "start")
+                : DecideDiagnostic(context, turn, normalized, program, pendingQuestion, DialogueOperationKind.Next);
         }
         if (lesson is null && program?.HasEnglishDiagnostic == true &&
             (program.PendingDiagnosticQuestion is not null || command == DialogueOperationKind.Diagnose) &&
@@ -448,9 +454,10 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
         return new(context, null, "", new(DialogueReplyKind.SessionEnded, [summary?.Topic ?? "", lesson?.Topic ?? ""], english));
     }
 
-    private static DialogueDecision DecideDiagnostic(DialogueContext context, DialogueTurn turn, string normalized, DialogueProgramSnapshot program, string question)
+    private static DialogueDecision DecideDiagnostic(DialogueContext context, DialogueTurn turn, string normalized,
+        DialogueProgramSnapshot program, string question, DialogueOperationKind? navigation = null)
     {
-        var action = Deterministic(normalized);
+        var action = navigation ?? Deterministic(normalized);
         if (action == DialogueOperationKind.Progress) return new(context, action, "");
 
         var answering = context.MatchesDiagnosticQuestion(program.Id, question);
@@ -635,6 +642,7 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
     };
     private static bool IsExampleRequest(string text) => text is
         "приведи пример" or "покажи пример" or "дай пример" or "give me an example" or "show me an example";
+    private static bool IsSkipExercise(string text) => text is "пропустить упражнение" or "skip exercise";
     private static string Bounded(string text) => text[..Math.Min(500, text.Length)];
     private static string WithProgramTarget(string stamp, DialogueProgramSnapshot? program) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(stamp + JsonSerializer.Serialize(program, JsonSerializerOptions.Web))));
@@ -655,7 +663,7 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
         if (text is "продолжим" or "продолжить" or "давай продолжим" or "resume" or "continue") return DialogueOperationKind.Resume;
         if (text is "прогресс" or "мой прогресс" or "покажи прогресс" or "progress") return DialogueOperationKind.Progress;
         if (text is "дальше" or "следующее упражнение" or "next") return DialogueOperationKind.Next;
-        if (text is "завершить упражнение" or "пропустить упражнение" or "закончу занятие" or "finish" or "skip exercise")
+        if (text is "завершить упражнение" or "закончу занятие" or "finish" || IsSkipExercise(text))
             return DialogueOperationKind.Finish;
         if (text is "покажи решение" or "покажи полное решение" or "дай полный ответ" or "покажи правильный ответ" or
             "дай правильный ответ" or "show the solution" or "show the correct answer" or "give me the answer")
