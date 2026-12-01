@@ -52,10 +52,12 @@ notifications are enabled by consultation or by accepting a diagnostic offer.
 ## Final assessment
 
 When every topic on the current route has credit and the program has a practical
-criterion, the route completion message offers a final assessment. “Next” or
-`/learn_next` opens a new application case based on the saved criterion and the
-credited topics. The check uses the standard open exercise and assessment
-history. Its feedback and progress report distinguish route credit from
+criterion, the route completion message offers a final assessment. The “Next”
+button and `/learn_next` open an application case based on the saved criterion
+and credited topics. After bounded practice, a request to continue returns to
+the route and offers the case for explicit selection. The check uses the
+standard open exercise and assessment history. Its feedback and progress
+report distinguish route credit from
 confirmation of the practical goal. Independent correct evidence confirms the
 goal for that route version. After an incorrect or assisted result, the learner
 can ask for a new case. Individual skill reviews keep their own schedules.

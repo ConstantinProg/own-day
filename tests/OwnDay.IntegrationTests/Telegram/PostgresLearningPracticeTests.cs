@@ -267,6 +267,7 @@ public sealed partial class PostgresLearningProviderTests
         Assert.Single((await result.Set<LearningContext>().SingleAsync()).Practice!.LessonIds);
         Assert.Equal(1, probe.KindCalls.GetValueOrDefault("generate"));
         Assert.Single((await result.Set<LearningProgram>().Include(program => program.Routes).SingleAsync()).Routes);
+        Assert.Contains("/learn_next", (await LearningMessageAsync(9)).Text);
     }
 
     [Fact]

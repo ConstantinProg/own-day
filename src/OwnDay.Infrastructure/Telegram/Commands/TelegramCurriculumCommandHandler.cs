@@ -9,7 +9,7 @@ public sealed class TelegramCurriculumCommandHandler(CurriculumService service)
         or "learn_programs" or "learn_select" or "learn_link" or "learn_links" or "learn_project_report" or "learn_project_practice" or "learn_transfer" or "learn_progress";
 
     public async Task<IReadOnlyList<TelegramLearningReply>> HandleAsync(ProcessIncomingCommand command, CancellationToken token,
-        bool suspendCurrent = false, bool? inRussian = null)
+        bool suspendCurrent = false, bool? inRussian = null, bool startGoalAssessment = true)
     {
         CurriculumResult result;
         if (command.Name == "learn_progress")
@@ -84,7 +84,7 @@ public sealed class TelegramCurriculumCommandHandler(CurriculumService service)
             if (!string.IsNullOrWhiteSpace(command.Arguments)) return TelegramCurriculumPresenter.Render(new CurriculumResult.InvalidInput(), inRussian);
             result = command.Name switch
             {
-                "learn_next" => await service.NextAsync(command.UserId, token, startGoalAssessment: true),
+                "learn_next" => await service.NextAsync(command.UserId, token, startGoalAssessment: startGoalAssessment),
                 "learn_adapt" => await service.AdaptAsync(command.UserId, token),
                 "learn_links" => await service.LinksAsync(command.UserId, token),
                 _ => await service.ShowAsync(command.UserId, token)

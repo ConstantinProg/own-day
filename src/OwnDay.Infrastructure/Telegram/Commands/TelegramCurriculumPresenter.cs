@@ -64,8 +64,8 @@ public static class TelegramCurriculumPresenter
             : "Diagnosis has already ended. /learn_route · /learn_next"],
         CurriculumResult.RouteCompleted { GoalAssessment: GoalAssessmentStatus.Available } => [TelegramLearningReply.WithActions(
             inRussian == false
-                ? "There are no more topics available on this route. Write “next” to try the final assessment of your goal."
-                : "В текущем маршруте больше нет доступных тем. Напишите «Дальше», чтобы открыть итоговую проверку цели.",
+                ? "There are no more topics available on this route. To open the final assessment, choose “Next” or use /learn_next."
+                : "В текущем маршруте больше нет доступных тем. Для итоговой проверки нажмите «Дальше» или введите /learn_next.",
             [new(LearningActionKind.Next), new(LearningActionKind.Progress)], inRussian ?? true)],
         CurriculumResult.RouteCompleted { GoalAssessment: GoalAssessmentStatus.Confirmed } => [TelegramLearningReply.WithActions(
             inRussian == false ? "The route is complete. Your practical goal has been confirmed in the final assessment."

@@ -605,7 +605,7 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
         {
             var name = operation is DialogueOperationKind.None or DialogueOperationKind.StartOtherLesson ? command!.Name : CommandName(operation);
             replies = await handler.HandleAsync(new(name, decision.Arguments, request.UserId), token, program?.Discipline,
-                languageIsRussian);
+                languageIsRussian, startGoalAssessment: decision.StartGoalAssessment);
         }
         var practiceResult = operation == DialogueOperationKind.Answer ? null
             : await CreatePractice(services, session).SynchronizeAsync(request.UserId, operation, token);

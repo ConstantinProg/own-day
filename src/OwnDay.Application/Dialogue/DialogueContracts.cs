@@ -85,5 +85,6 @@ public sealed record DialogueDecision(DialogueContext Context, DialogueOperation
 {
     public bool SuggestReviewsOnReturn { get; init; }
     public ExerciseResponseFormat? ExerciseFormat { get; init; }
+    public bool StartGoalAssessment { get; init; }
 }
 public sealed record FirstProgramCreation(string Goal, string Experience, string? GoalCriterion, string PracticalUse);

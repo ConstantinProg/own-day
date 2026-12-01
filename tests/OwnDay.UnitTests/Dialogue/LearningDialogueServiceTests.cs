@@ -207,6 +207,27 @@ public sealed class LearningDialogueServiceTests
     }
 
     [Theory]
+    [InlineData("дальше", null, LearningPracticeStatus.Completed, false)]
+    [InlineData("Продолжим", null, LearningPracticeStatus.Stopped, false)]
+    [InlineData("", DialogueOperationKind.Next, LearningPracticeStatus.Completed, true)]
+    [InlineData("дальше", null, null, true)]
+    public async Task Decide_NavigationAfterPractice_SeparatesReturnFromStartingGoalAssessment(string text, DialogueOperationKind? command,
+        LearningPracticeStatus? practice, bool startGoalAssessment)
+    {
+        var context = DialogueContext.Create(Owner, null, Now);
+        var program = new DialogueProgramSnapshot(Guid.NewGuid(), "Understand markets", "Markets", 1, PracticeStatus: practice);
+        var resolver = new Resolver(LearningIntent.Next);
+        var turn = new DialogueTurn(Guid.NewGuid(), Owner, command, text, null, context.PromptId, Now, Now, SourceOrder: 2);
+
+        var decision = await new LearningDialogueService(new Store { Context = context }, resolver)
+            .DecideAsync(turn, null, program, Stamp, default);
+
+        Assert.Equal(DialogueOperationKind.Next, decision.Execute);
+        Assert.Equal(startGoalAssessment, decision.StartGoalAssessment);
+        Assert.Equal(0, resolver.Calls);
+    }
+
+    [Theory]
     [InlineData(false, "next topic", null, DialogueOperationKind.CompleteDiagnostic, "skip")]
     [InlineData(true, "next topic", null, DialogueOperationKind.Diagnose, "start")]
     [InlineData(false, "дальше", null, DialogueOperationKind.CompleteDiagnostic, "skip")]

@@ -585,7 +585,11 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
         }
         var actualArguments = turn.Command is null && action is DialogueOperationKind.Pause or DialogueOperationKind.Resume or
             DialogueOperationKind.Finish or DialogueOperationKind.Next or DialogueOperationKind.Progress or DialogueOperationKind.Explain ? "" : arguments;
-        return new(context, action, actualArguments);
+        return new(context, action, actualArguments)
+        {
+            StartGoalAssessment = action == DialogueOperationKind.Next && (turn.Command == DialogueOperationKind.Next ||
+                program?.PracticeStatus is not (LearningPracticeStatus.Completed or LearningPracticeStatus.Stopped))
+        };
     }
 
     private static DialogueDecision OpenChoice(DialogueContext context, DialogueTurn turn, string stamp, DialogueOperationKind[] allowed)

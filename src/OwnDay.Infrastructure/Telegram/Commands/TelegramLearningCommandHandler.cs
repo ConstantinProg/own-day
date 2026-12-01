@@ -14,10 +14,11 @@ public sealed class TelegramLearningCommandHandler(LearningService learning,
             "learn_goal_update" or "learn_recommend_reviews";
 
     public Task<IReadOnlyList<TelegramLearningReply>> HandleAsync(ProcessIncomingCommand command, CancellationToken token, string? currentDiscipline = null,
-        bool? inRussian = null) => command.Name switch
+        bool? inRussian = null, bool startGoalAssessment = true) => command.Name switch
     {
         _ when study.Handles(command.Name) => study.HandleAsync(command, token, inRussian),
-        _ when curriculum.Handles(command.Name) => curriculum.HandleAsync(command, token, inRussian: inRussian),
+        _ when curriculum.Handles(command.Name) => curriculum.HandleAsync(command, token, inRussian: inRussian,
+            startGoalAssessment: startGoalAssessment),
         _ when knowledge.Handles(command.Name) => knowledge.HandleAsync(command, token, currentDiscipline, inRussian),
         "learn_end_session" => Task.FromResult<IReadOnlyList<TelegramLearningReply>>([inRussian == false ? "Write “end session”." : "Напишите «завершить сессию»."]),
         "learn_assessment" or "learn_appeal" => Task.FromResult<IReadOnlyList<TelegramLearningReply>>([inRussian == false ? "Write “explain the grade”." : "Напишите «почему такая оценка»."]),
