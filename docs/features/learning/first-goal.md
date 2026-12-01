@@ -10,7 +10,9 @@ goal accepted immediately before flag rollback can still initialize its draft.
 
 A direct goal such as “Хочу читать и писать на английском” does not require Start.
 The original desire is retained verbatim (apart from outer whitespace) with its
-request ID. Two short questions collect practical use and self-reported experience.
+request ID. The bot asks for practical use and self-reported experience when
+these details are missing. An explicit purpose clause supplies practical use.
+Labeled Application and Experience lines supply both details in the same turn.
 No model rewrites the goal or decides whether the questionnaire is complete.
 Short yes/no, unrelated choice words, interrogative responses and a new “Хочу…”
 request do not silently replace the saved goal. The prompt is repeated when input

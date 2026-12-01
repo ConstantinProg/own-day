@@ -13,6 +13,39 @@ public sealed class FirstGoalConsultationTests
     private static readonly DateTimeOffset Now = DateTimeOffset.UnixEpoch;
 
     [Fact]
+    public async Task DecideAsync_PurposeBeginsWithWant_RecordsItAndAsksOnlyAboutExperience()
+    {
+        var context = DialogueContext.Create(Owner, null, Now);
+        const string goal = "Хочу разобраться в работе биржи";
+        const string purpose = "Хочу лучше понимать инструменты для самостоятельного инвестирования";
+        context.BeginConsultation(Guid.NewGuid(), goal, Now, 1, practicalUseDefinesCriterion: true);
+
+        var decision = await FirstGoalConsultation.DecideAsync(context,
+            Turn() with { Text = purpose, ReceiptPromptId = context.PromptId }, new UnexpectedResolver(), default);
+
+        Assert.Equal(DialogueReplyKind.AskExperience, decision.Reply?.Kind);
+        Assert.Equal(goal, context.Consultation!.OriginalGoal);
+        Assert.Equal(purpose, context.Consultation.PracticalUse);
+    }
+
+    [Theory]
+    [InlineData("I want to learn TypeScript so I can read frontend code", "read frontend code", null)]
+    [InlineData("I want to learn TypeScript\nApplication: Read frontend code\nExperience: C# developer", "Read frontend code", "C# developer")]
+    public async Task DecideAsync_GoalAlreadyContainsDetails_ResumesFromTheFirstMissingField(string goal, string purpose, string? experience)
+    {
+        var context = DialogueContext.Create(Owner, null, Now);
+
+        var decision = await FirstGoalConsultation.DecideAsync(context,
+            Turn() with { Text = goal }, new UnexpectedResolver(), default);
+
+        Assert.Equal(goal, context.Consultation!.OriginalGoal);
+        Assert.Equal(purpose, context.Consultation.PracticalUse);
+        Assert.Equal(experience, context.Consultation.Experience);
+        if (experience is null) Assert.Equal(DialogueReplyKind.AskExperience, decision.Reply?.Kind);
+        else Assert.Equal(purpose, decision.Creation?.PracticalUse);
+    }
+
+    [Fact]
     public void CompleteCreation_ProviderFails_PreservesOriginalDetailsAndRequiresExplicitRetry()
     {
         var context = Draft();
@@ -51,4 +84,10 @@ public sealed class FirstGoalConsultationTests
         return context;
     }
     private static DialogueTurn Turn() => new(Guid.NewGuid(), Owner, null, "Понимаю отдельные слова", null, null, Now, Now, SourceOrder: 3);
+
+    private sealed class UnexpectedResolver : ILearningIntentResolver
+    {
+        public Task<LearningIntentProposal> ResolveAsync(LearningIntentInput input, CancellationToken token) =>
+            throw new InvalidOperationException("Explicit consultation input must not require classification.");
+    }
 }

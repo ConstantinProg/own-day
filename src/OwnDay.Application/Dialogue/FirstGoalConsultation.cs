@@ -6,6 +6,9 @@ namespace OwnDay.Application.Dialogue;
 
 public static class FirstGoalConsultation
 {
+    private const int MaxPracticalUseLength = 400;
+    private static readonly string[] _purposeConjunctions = [" чтобы ", " so I can ", " so that "];
+
     public static DialogueDecision CompleteCreation(DialogueContext context, CurriculumResult result, DialogueTurn turn)
     {
         if (result is CurriculumResult.Program created)
@@ -41,7 +44,17 @@ public static class FirstGoalConsultation
                     LearningIntent.StudyGoal, "Чему вы хотите научиться?", token))
                 return new(context, null, "", new(DialogueReplyKind.AskGoal, InEnglish: InEnglish(text)));
             context.BeginConsultation(turn.RequestId, text, turn.Now, turn.SourceOrder, practicalUseDefinesCriterion: true);
-            return Reply(context, DialogueReplyKind.AskPracticalUse);
+            var newline = text.IndexOf('\n');
+            var details = newline >= 0 ? text[(newline + 1)..] : "";
+            var statedUse = LearnerExperience.ReadPracticalUse(details);
+            var purpose = statedUse ?? ReadPurposeClause(newline >= 0 ? text[..newline] : text);
+            if (purpose is not { Length: >= 2 and <= MaxPracticalUseLength })
+                return Reply(context, DialogueReplyKind.AskPracticalUse);
+            context.RecordPracticalUse(purpose, turn.Now, turn.SourceOrder);
+            var experience = statedUse is null ? "" : LearnerExperience.ReadSelfReport(details);
+            if (string.IsNullOrWhiteSpace(experience)) return Reply(context, DialogueReplyKind.AskExperience);
+            context.RecordExperience(experience, turn.Now, turn.SourceOrder);
+            return Create(context);
         }
 
         if (context.Consultation.Version != 1) return Reply(context, DialogueReplyKind.Unavailable);
@@ -64,12 +77,13 @@ public static class FirstGoalConsultation
             return normalized is "повторить" or "создать" or "retry" ? Create(context) : Prompt(context);
         if (normalized is "да" or "нет" or "yes" or "no" or "ответ" or "вопрос" or "answer" or "question" ||
             text.Length < 2 || text.EndsWith('?') || context.Consultation.PracticalUse is null && normalized == "не знаю") return Prompt(context);
-        if (normalized.StartsWith("хочу ", StringComparison.Ordinal) &&
-            (context.Consultation.PracticalUse is not null || !normalized.Contains(" чтобы ", StringComparison.Ordinal)))
+        if (context.Consultation.PracticalUse is null
+            ? IsExplicitStudyGoal(normalized) && ReadPurposeClause(text) is null
+            : IsExplicitStudyGoal(normalized) || normalized.StartsWith("хочу ", StringComparison.Ordinal))
             return Prompt(context);
         if (context.Consultation.PracticalUse is null)
         {
-            if (text.Length > 400) return Prompt(context);
+            if (text.Length > MaxPracticalUseLength) return Prompt(context);
             if (normalized is "не уверен" or "не уверена" or "не могу сказать" or "not sure" or "i don't know")
                 return Reply(context, DialogueReplyKind.ClarifyPracticalUse);
             context.RecordPracticalUse(text, turn.Now, turn.SourceOrder);
@@ -111,6 +125,16 @@ public static class FirstGoalConsultation
 
     public static bool InEnglish(string? text) => text is not null &&
         text.Any(char.IsAsciiLetter) && !text.Any(character => character is >= '\u0400' and <= '\u052f');
+
+    private static string? ReadPurposeClause(string text)
+    {
+        foreach (var conjunction in _purposeConjunctions)
+        {
+            var index = text.IndexOf(conjunction, StringComparison.OrdinalIgnoreCase);
+            if (index >= 0) return text[(index + conjunction.Length)..].Trim().TrimEnd('.', '!');
+        }
+        return null;
+    }
 
     internal static bool IsExplicitStudyGoal(string text) =>
         EnglishLearningContent.IsEnglishGoal(text) ||
