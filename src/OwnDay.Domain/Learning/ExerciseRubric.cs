@@ -70,6 +70,16 @@ public sealed record LessonRubricEvaluation(RubricAssessment Assessment, string 
     // Older rows stored the preceding reply in ClarificationAnswer.
     [JsonIgnore]
     public string ClarificationContextAnswer => AnswerBeforeClarification ?? ClarificationAnswer ?? InitialAnswer;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int CorrectionsBeforeClarification { get; init; }
+
+    [JsonIgnore]
+    public bool HasClarificationReply => AnswerBeforeClarification is not null && ClarificationAnswer is not null;
+
+    [JsonIgnore]
+    public IEnumerable<ExerciseCorrection> CorrectionsAfterClarification =>
+        Corrections.IsDefault ? [] : Corrections.Skip(CorrectionsBeforeClarification);
 }
 
 public sealed record ExerciseCorrectionProposal(ExerciseCorrectionKind Kind, string Guidance)

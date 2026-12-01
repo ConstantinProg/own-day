@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 using OpenAI;
 using OpenAI.Chat;
 using OwnDay.Application.Learning;
+using OwnDay.Application.Learning.Requests;
 using OwnDay.Domain;
 using OwnDay.Domain.Learning;
 using OwnDay.Infrastructure.OpenAIAnalysis;
@@ -357,6 +358,36 @@ public sealed partial class OpenAILessonTeacherTests
         using var input = JsonDocument.Parse(messages[1].GetProperty("content").GetString()!);
         Assert.Equal("Goal", input.RootElement.GetProperty("Program").GetProperty("Goal").GetString());
         Assert.Equal(action, input.RootElement.GetProperty("Teaching").GetProperty("Action").GetString());
+    }
+
+    [Fact]
+    public async Task AssessAsync_CorrectionAfterClarification_SendsEarlierRepliesInOrder()
+    {
+        using var handler = new ResponseHandler(JsonSerializer.Serialize(new
+        {
+            id = "test", model = "test", created = 1, @object = "chat.completion",
+            choices = new[] { new { index = 0, finish_reason = "stop",
+                message = new { role = "assistant", content = "{\"Feedback\":\"Correct\",\"IsCorrect\":true}" } } }
+        }));
+        using var http = new HttpClient(handler);
+        var grade = new RubricAssessment([new("source", RubricCriterionResult.NotMet, "Incorrect source.")]);
+        var hint = new ExerciseCorrectionProposal(ExerciseCorrectionKind.Hint, "Check the source again.");
+        var lesson = LessonSnapshot.From(Lesson.Start(new UserId(1), "Data flow", "Theory", "Identify source and target.")) with
+        {
+            RubricEvaluation = new(grade, "First wrong reply", null, "Identify the target.", Final: false,
+                Corrections: [new("First wrong reply", grade, null, hint), new("Correction with target", grade, null, hint)],
+                AwaitingCorrection: true, ClarificationAnswer: "Correction with target", AnswerBeforeClarification: "Initial source")
+            {
+                CorrectionsBeforeClarification = 1
+            }
+        };
+        await Teacher(http, new RecordingLogger()).AssessAsync(lesson, "Latest correction", CancellationToken.None);
+
+        using var body = JsonDocument.Parse(handler.RequestBody!);
+        using var input = JsonDocument.Parse(body.RootElement.GetProperty("messages")[1].GetProperty("content").GetString()!);
+        Assert.Equal("Initial source", input.RootElement.GetProperty("InitialAnswer").GetString());
+        Assert.Equal("Correction with target", Assert.Single(input.RootElement.GetProperty("ClarificationReplies").EnumerateArray()).GetString());
+        Assert.Equal("Latest correction", input.RootElement.GetProperty("Answer").GetString());
     }
 
     [Fact]

@@ -52,9 +52,16 @@ public sealed partial class Lesson
     public bool UsesReferenceCheck => ExpectedAnswer is not null && ReferenceKind == AnswerReferenceKind.ExactKey;
     public bool HasPendingLegacyAssessment => Content is { Id: LearningContent.GeneratedExerciseId, StructuredRubric.Version: 1 } &&
         RubricEvaluation is { Final: false, ScopedToQuestion: false };
-    public string ResponseQuestion => !HasPendingLegacyAssessment &&
-        RubricEvaluation is { Final: false, AwaitingCorrection: false, Clarification: { } clarification }
-        ? clarification : Question;
+    public string ResponseQuestion
+    {
+        get
+        {
+            if (HasPendingLegacyAssessment || RubricEvaluation is not { Final: false } evaluation) return Question;
+            if (!evaluation.AwaitingCorrection) return evaluation.Clarification ?? Question;
+            return evaluation.HasClarificationReply && AssessmentContent?.StructuredRubric is { Version: ExerciseRubric.QuestionScopedVersion } rubric
+                ? RequirementsWithResult(rubric, evaluation.Assessment, RubricCriterionResult.NotMet) : Question;
+        }
+    }
     public int CorrectionCount => RubricEvaluation is { Corrections.IsDefault: false } evaluation ? evaluation.Corrections.Length : 0;
     public bool CanOfferMoreHelp => !ExercisePending && Choice is { } choice
         ? !choice.SolutionSeen && choice.HintsUsed < MaxHelpSteps
@@ -127,16 +134,20 @@ public sealed partial class Lesson
             priorClarification, Final: false, prior?.InitialAssessment ?? prior?.Assessment,
             prior?.InitialOperationId ?? prior?.OperationId, prior?.Corrections ?? default,
             ClarificationAnswer: answeringClarification ? answer : prior?.ClarificationAnswer, ScopedToQuestion: scopedToQuestion,
-            AnswerBeforeClarification: answeringClarification ? prior!.ClarificationContextAnswer : prior?.AnswerBeforeClarification);
+            AnswerBeforeClarification: answeringClarification ? prior!.ClarificationContextAnswer : prior?.AnswerBeforeClarification)
+        {
+            CorrectionsBeforeClarification = answeringClarification && prior!.AnswerBeforeClarification is null
+                ? CorrectionCount : prior?.CorrectionsBeforeClarification ?? 0
+        };
 
         var unclear = assessment.Criteria.FirstOrDefault(item => item.Result == RubricCriterionResult.Unclear);
         if (unclear is not null && priorClarification is null && !legacyAttempt)
         {
-            var unclearCodes = assessment.Criteria.Where(item => item.Result == RubricCriterionResult.Unclear)
-                .Select(item => item.Code).ToHashSet(StringComparer.Ordinal);
-            var clarification = scopedToQuestion ? Question : string.Join('\n', rubric.Criteria
-                .Where(criterion => unclearCodes.Contains(criterion.Code)).Select(criterion => criterion.Requirement));
-            RubricEvaluation = evaluation with { Clarification = clarification, AnswerBeforeClarification = answer };
+            var clarification = scopedToQuestion ? Question : RequirementsWithResult(rubric, assessment, RubricCriterionResult.Unclear);
+            RubricEvaluation = evaluation with
+            {
+                Clarification = clarification, AnswerBeforeClarification = answer, CorrectionsBeforeClarification = CorrectionCount
+            };
             return;
         }
 
@@ -156,7 +167,7 @@ public sealed partial class Lesson
         }
 
         var correct = assessment.Criteria.All(item => item.Result == RubricCriterionResult.Met);
-        RubricEvaluation = evaluation with { Final = true, FinalThroughClarification = answeringClarification };
+        RubricEvaluation = evaluation with { Final = true, FinalThroughClarification = answeringClarification || evaluation.HasClarificationReply };
         var referenceCandidate = prior is { AwaitingCorrection: false, Clarification: not null }
             ? prior.ClarificationContextAnswer : answer;
         CommitAssessment(answer, feedback, correct, referenceCandidate);
@@ -169,6 +180,10 @@ public sealed partial class Lesson
             IsCorrect = false;
         }
     }
+
+    private static string RequirementsWithResult(ExerciseRubric rubric, RubricAssessment assessment, RubricCriterionResult result) =>
+        string.Join('\n', rubric.Criteria.Where(criterion => assessment.Criteria.Any(mark => mark.Code == criterion.Code && mark.Result == result))
+            .Select(criterion => criterion.Requirement));
 
     private void CommitAssessment(string answer, string feedback, bool correct, string? referenceCandidate = null)
     {

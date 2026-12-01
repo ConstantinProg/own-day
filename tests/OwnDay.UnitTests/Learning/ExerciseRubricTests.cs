@@ -113,6 +113,16 @@ public sealed class ExerciseRubricTests
         Assert.Equal(AnswerAssistance.Assisted, lesson.Assistance);
         Assert.Equal(LessonStatus.AwaitingAnswer, lesson.Status);
         Assert.Null(lesson.IsCorrect);
+        Assert.Equal("Identify the data source.", lesson.ResponseQuestion);
+
+        var correction = new RubricAssessment([new("source", RubricCriterionResult.Met, "The source was corrected."),
+            new("target", RubricCriterionResult.Met, "The supplement still establishes the target.")]);
+        lesson.ApplyRubricAssessment("I meant the cache.", "Correct.", correction, Guid.NewGuid());
+
+        Assert.True(lesson.IsCorrect);
+        Assert.True(lesson.RubricEvaluation!.FinalThroughClarification);
+        Assert.Equal("It comes from the file and goes to the client.", lesson.RubricEvaluation.ClarificationAnswer);
+        Assert.Equal("I meant the cache.", lesson.Answer);
     }
 
     [Fact]

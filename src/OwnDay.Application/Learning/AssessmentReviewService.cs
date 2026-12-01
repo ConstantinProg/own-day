@@ -54,9 +54,13 @@ public sealed class AssessmentReviewService(IAssessmentReviewStore attempts, IKn
             var evaluation = evidence.RubricEvidence!.Evaluation;
             var hasClarification = evaluation.FinalThroughClarification ||
                 evaluation.Clarification is not null && evaluation.Corrections.IsDefaultOrEmpty;
-            var response = hasClarification
-                ? $"Initial answer: {evaluation.ClarificationContextAnswer}\nClarification: {evidence.Answer}"
-                : evidence.Answer;
+            var response = evidence.Answer;
+            if (hasClarification)
+            {
+                var previousReplies = evaluation.HasClarificationReply ? evaluation.CorrectionsAfterClarification : [];
+                var replies = string.Join("\nFollow-up: ", previousReplies.Select(item => item.Answer).Append(response));
+                response = $"Initial answer: {evaluation.ClarificationContextAnswer}\nClarification: {replies}";
+            }
             primary = await CheckAsync(snapshot, response, token);
             verification = evidence.NeedsIndependentCheck(primary)
                 ? await CheckAsync(snapshot with { Review = new(parts[2], "Independent verification") }, response, token)
