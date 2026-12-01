@@ -143,22 +143,32 @@ public sealed class LearningServiceTests
     [Theory]
     [InlineData(true, LearningContinuation.NextTopic)]
     [InlineData(false, LearningContinuation.Practice)]
-    public async Task AnswerAsync_CorrectUnderstanding_SelectsContinuationFromLessonScope(bool onRoute, LearningContinuation expected)
+    [InlineData(false, null, true)]
+    public async Task AnswerAsync_CorrectRubricAnswer_SelectsContinuationFromLessonScope(bool onRoute, LearningContinuation? expected,
+        bool review = false)
     {
         var user = new UserId(1);
         const string question = "Explain why lined soil loses less water.";
-        var rubric = new ExerciseRubric(ExerciseRubric.QuestionScopedVersion, ExerciseEvidenceKind.Understanding,
+        var rubric = new ExerciseRubric(ExerciseRubric.QuestionScopedVersion,
+            review ? ExerciseEvidenceKind.Retrieval : ExerciseEvidenceKind.Understanding,
             [new("cause", question)]);
         var content = new LearningContent(LearningContent.GeneratedExerciseId, "rubric-v2",
             LearningContentKind.StructuredExercise, "Irrigation", question, question, rubric);
         var lesson = Lesson.Start(user, "Irrigation", "Theory", question, content: content);
+        var evidence = new KnowledgeStore();
+        if (review)
+        {
+            var skill = Skill.Create(user, lesson.Topic);
+            evidence.Add(skill);
+            lesson.LinkToSkill(skill);
+            lesson.MarkAsReview();
+        }
         if (onRoute)
         {
             var program = LearningProgram.Create(user, "Design irrigation", "Beginner", null, "Agriculture",
                 [new("water", "Irrigation", [])], null);
             lesson.LinkToProgram(program, "water");
         }
-        var evidence = new KnowledgeStore();
         var teacher = new Teacher
         {
             Assessment = new LessonAssessment("Correct", true)

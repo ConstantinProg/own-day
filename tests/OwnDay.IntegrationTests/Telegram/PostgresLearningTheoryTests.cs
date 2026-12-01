@@ -234,7 +234,17 @@ public sealed partial class PostgresLearningProviderTests
             await db.SaveChangesAsync();
         }
 
-        var probe = new Probe("") { Material = new("Повторное объяснение.", "Сколько будет четыре плюс два?") };
+        var material = new LessonMaterial("Повторное объяснение.", "Сколько будет четыре плюс два?");
+        var probe = new Probe("")
+        {
+            Material = material,
+            Generate = request =>
+            {
+                Assert.NotNull(request.PreviousQuestions);
+                Assert.Equal(["Вопрос 2", "Вопрос 1", "Вопрос 0"], request.PreviousQuestions);
+                return material;
+            }
+        };
         using var host = DialogueHost(probe);
         using var client = host.CreateClient();
         await SendEnglishAsync(client, 1, "/learn_focus sum");

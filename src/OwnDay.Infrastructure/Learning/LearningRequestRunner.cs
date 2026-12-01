@@ -58,6 +58,8 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
                         {
                             formatReason = generation.RequestedFormat is null ? generation.FormatReason : "user_request",
                             proposedChoice = generation.PreferredChoice?.ToString(),
+                            isReview = generation.IsReview,
+                            recentQuestionCount = generation.PreviousQuestions?.Length ?? 0,
                             startingLevel = generation.Program?.StartingLevel?.ToString(),
                             startingLevelSource = generation.Program?.StartingLevelSource
                         });

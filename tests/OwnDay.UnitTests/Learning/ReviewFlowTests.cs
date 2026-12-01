@@ -31,6 +31,18 @@ public sealed class ReviewFlowTests
     }
 
     [Fact]
+    public async Task ReviewAsync_DueWithoutRubricHistory_PassesRecentQuestionsToTheTeacher()
+    {
+        const string previousQuestion = "How do you compare one half and one third?";
+        var (knowledge, skill, _) = Setup();
+        var teacher = new Teacher();
+        var service = new LearningService(new Lessons { RecentQuestions = [previousQuestion] }, teacher, knowledge);
+
+        Assert.IsType<LearningResult.Material>(await service.ReviewAsync(skill.UserId, skill.Id, default));
+        Assert.Equal(previousQuestion, Assert.Single(teacher.Request!.PreviousQuestions!));
+    }
+
+    [Fact]
     public async Task ReviewAsync_GenerationCancelsCaller_LeavesDueReviewAndNoLesson()
     {
         var (knowledge, skill, schedule) = Setup();
@@ -107,7 +119,9 @@ public sealed class ReviewFlowTests
 
         public Lesson? Active { get; init; }
         public Lesson? Added { get; private set; }
+        public string[] RecentQuestions { get; init; } = [];
         public Task<Lesson?> FindActiveAsync(UserId user, CancellationToken token) => Task.FromResult(Active);
+        public Task<string[]> RecentQuestionsAsync(UserId user, Guid skillId, CancellationToken token) => Task.FromResult(RecentQuestions);
         public void Add(Lesson lesson) => Added = lesson;
     }
 

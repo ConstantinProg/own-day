@@ -463,7 +463,7 @@ public sealed partial class CurriculumService(ICurriculumStore store, ICurriculu
             var scaffold = authored && program.EnglishDiagnostic!.Results.Any(result =>
                 !result.AssessedCorrect || result.Assistance != AnswerAssistance.Independent);
             var needsOpenCheck = replacesRevealedChoice || AdaptiveTeaching.NeedsOpenCheck(status?.Evidence.LastOrDefault());
-            var recent = needsOpenCheck && status is not null ? await lessons.RecentQuestionsAsync(user, status.Skill.Id, token) : [];
+            var recent = status is not null ? await lessons.RecentQuestionsAsync(user, status.Skill.Id, token) : [];
             if (replacesRevealedChoice) recent = [active!.Question, .. recent];
             if (answeredQuestion is not null && !recent.Contains(answeredQuestion, StringComparer.Ordinal))
                 recent = [answeredQuestion, .. recent];

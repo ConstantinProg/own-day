@@ -316,7 +316,7 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
         }
         else active.Complete(answer, result.Feedback, result.IsCorrect);
         var evidence = await knowledge.RecordAnswerAsync(active, result.Source, token);
-        var state = evidence is { AssessedCorrect: true, RubricEvidence: not null }
+        var state = !active.IsReview && evidence is { AssessedCorrect: true, RubricEvidence: not null }
             ? await knowledge.StateWithAnswerAsync(evidence, token) : null;
         return new LearningResult.Assessment(result.Feedback)
         {
@@ -324,8 +324,9 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
             Assistance = active.Assistance,
             IsCorrect = evidence.AssessedCorrect,
             InRussian = MarketLearningContent.InRussian(active.Theory),
-            Continuation = evidence.AssessedCorrect && active.ProgramId is not null ? LearningContinuation.NextTopic : state switch
+            Continuation = active.IsReview ? null : state switch
             {
+                _ when evidence.AssessedCorrect && active.ProgramId is not null => LearningContinuation.NextTopic,
                 { Mastery: SkillMastery.Demonstrated or SkillMastery.Developing,
                     EvidenceSummary: { Understanding: true, Application: true } } => LearningContinuation.Review,
                 not null => LearningContinuation.Practice,
@@ -425,8 +426,7 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
             var strategy = teaching is null ? PedagogicalStrategy.Review : AdaptiveTeaching.StrategyFor(teaching.Action);
             var personalization = await knowledge.PersonalizationAsync(user, token);
             var needsOpenCheck = replacesRevealedChoice || AdaptiveTeaching.NeedsOpenCheck(status.Evidence.LastOrDefault());
-            var recent = status.State.EvidenceSummary is not null || needsOpenCheck
-                ? await store.RecentQuestionsAsync(user, skill.Id, token) : [];
+            var recent = await store.RecentQuestionsAsync(user, skill.Id, token);
             if (replacesRevealedChoice) recent = [active!.Question, .. recent];
             if (answeredQuestion is not null && !recent.Contains(answeredQuestion, StringComparer.Ordinal))
                 recent = [answeredQuestion, .. recent];
