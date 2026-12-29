@@ -33,7 +33,12 @@ The buffer is process local and bounded. A separate writer stores batches and ba
 
 Useful event codes include `request_received`, `request_queued`, `request_claimed`, `request_reclaimed`, `decision_proposed`, `decision_rejected`, `state_change_proposed`, `state_change_committed`, `state_change_rolled_back`, `commit_outcome_unknown`, `llm_call_started`, `llm_response_parsed`, `llm_validation_failed`, `provider_retry_scheduled`, `reply_formed`, `outbox_committed`, `outbox_claimed`, `telegram_send_started`, `telegram_api_acknowledged` and `telegram_retry_scheduled`. Telegram acknowledgement denotes API acceptance. Learning completion denotes a committed outcome and may be a rejection or failure. Queue wait is elapsed time between receipt and claim. Stage execution uses a monotonic clock.
 
-`answer_followup_proposed` records lesson identifiers, the continuation decision,
+`dialogue_interpreted` identifies the selected program, lesson program, route
+version and requested format where available. `format_change_proposed` links
+the original lesson to the active lesson after preparation. A replacement can
+still roll back. Check committed state separately from Telegram acknowledgement.
+
+`answer_followup_proposed` records skill and lesson identifiers, the continuation decision,
 criterion results, assistance and evidence kind. It includes a reason when
 continuation generation is unavailable or the route has changed. Check the
 correlated commit events to see whether prepared changes became durable.

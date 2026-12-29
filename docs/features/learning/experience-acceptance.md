@@ -12,10 +12,11 @@ explanation and unchanged question; it does not assess or generate a new Lesson.
 Legacy commands remain available. Independent mastery is not claimed by recap.
 
 For ordinary tests configure `OWNDAY_TEST_POSTGRES_CONNECTION` to an isolated
-PostgreSQL 18 database with `Pooling=false` and run the integration project. The
-historical untracked request-fixture exclusion is documented in the execution
-logs and defects list. Subsequent bounded-practice verification runs the entire
-solution without that exclusion; its adjacent migration pair currently passes.
+PostgreSQL 18 database and run the integration project. The fixtures clear
+the pool for each disposable schema, so default pooling and the CI setting
+`Pooling=false` are both supported. Leave external opt-ins unset. See the
+[behavioral protocol](../../../evaluation/learning/behavioral-acceptance.md)
+for full regression, accessibility and expert review instructions.
 
 ## Explicit paid smoke
 

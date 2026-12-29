@@ -1,14 +1,15 @@
 # English diagnostic and first exercise
 
-`Learning:Processing:EnglishDiagnosticEnabled` defaults to false and requires
+`Learning:Processing:EnglishDiagnosticEnabled` defaults to true and requires
 consultation, dialogue and durable ingress. Enrollment is saved in the accepted
 text payload. A stored English diagnostic remains readable with the producer flag
 off. Existing completed diagnostics are never reopened.
 
 The bounded `work-email-v1` content supports the initial reading/writing journey.
-The deterministic enrollment phrases are listed in `EnglishLearningContent`:
-Russian requests to read/write in English or read English work emails, and
-“I want to read and write in English”. Other goals retain the existing curriculum
+The deterministic enrollment phrases are listed in `EnglishLearningContent`.
+They cover reading and writing in English, including requests phrased in
+Russian or English to read and reply to English work emails. Matching ignores case
+and normalizes whitespace. Other goals retain the existing curriculum
 and optional single diagnostic. There is no arbitrary web content or CEFR claim.
 The original goal and self-reported experience remain unchanged.
 

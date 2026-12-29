@@ -191,3 +191,61 @@ before checking expiry. Production clocks, retries and assertions are unchanged
 apart from the additional test assertion. PostgresInboxAnalysisJobTests,
 PostgresLearningWorkerTests, SaveStep_LeaseExpiresDuringWrite and PostgresTestPoolTests
 passed 47/47 in Release with default pooling on a new PostgreSQL 18 instance.
+
+15900cd review checked all changed setup paths and cancellation propagation.
+The additional queries run only in test fixtures. Time bounds, lease expiration,
+rollback checks and production connection management remain intact.
+
+### Final traceability
+
+Paths below use A for src/OwnDay.Application, D for src/OwnDay.Domain,
+I for src/OwnDay.Infrastructure, U for tests/OwnDay.UnitTests and T for
+tests/OwnDay.IntegrationTests. File names omit .cs. All eight defects reproduced
+in the specific scenarios above. Risk reductions apply to tested cases only.
+
+| ID and status | Code and evidence | Reviewed commits |
+|---|---|---|
+| BD-01 fixed, BR-07 mitigated, G01/02 | D/Learning/LearningEvidence, U/Learning/ExerciseRubricTests. Recovery preserves lifetime evidence. Long-term outcomes need follow-up. | db54721 |
+| BD-02 fixed, BR-05 open for paraphrases, G06/14 | A/Learning/LearningService.Format, T/Telegram/PostgresLearningTelegramUiTests, U/Learning/AdaptiveTeachingTests. Review semantic novelty on held-out pairs. | e9dfb71 |
+| BD-03 fixed, BR-02 mitigated, G05 | A/Learning/AssessmentReviewService, I/Persistence/EfAssessmentReviewStore, T/Telegram/PostgresAssessmentReviewTests and PostgresGoalAssessmentTests. Same-provider errors can correlate. Require human adjudication to evaluate accuracy. | 02954b6, 50b4edd |
+| BD-04/05 fixed, BR-01 mitigated, G03/04/13 | A/Dialogue/LearningDialogueService, U/Dialogue/LearningDialogueServiceTests, T/Telegram/PostgresLearningSessionTests. Measure remaining ambiguous intents on real multilingual turns. | 208eaac, 0fba950, 95dbf5d |
+| BD-06/07/08 fixed, G07/08 | A/Learning/LearningService, A/Learning/Requests/LearningProviderSession, I/Persistence/EfLessonStore, U/Learning/LearningProviderSessionTests, T/Telegram/PostgresScopedLearningPreferencesTests. Expert review needed for usefulness. | 0831b5e, 7efad07 |
+| BR-03/04 mitigated structurally, G09/10 | D/Learning/Lesson, U/Learning/ExerciseRubricTests, T/Telegram/PostgresGoalAssessmentTests. Check key correctness and goal coverage independently. | afe110b |
+| BR-06 mitigated for explicit goals, G09/10 | A/Learning/EnglishLearningContent, U/Learning/EnglishDiagnosticTests. Measure recall and false routing on unseen goals. | afe110b |
+| BR-08 external verification required, G11/12 | I/Learning/LearningRequestRunner, T/Telegram/PostgresDiagnosticExportTests, PostgresLearningProviderTests and PostgresLearningRecoveryTests. Offline evidence covers selected failure paths. Actual model tiers, live cost, Telegram and NVDA remain unverified. | 8ba7508 |
+
+Baseline 6ad590b and isolated PostgreSQL changes 8951693 and 15900cd are
+reviewed above. The integrated review from dd5286f through 15900cd covered
+dialogue priority, owner and version checks, lesson scope, immutable questions,
+evidence and review scheduling, checkpoint reuse, transactional outbox, diagnostics
+and Telegram alternatives. No further material issue found after 50b4edd.
+Dependency direction is unchanged. No migration or new external call is required.
+Pending provider work must drain before rollout because the explanation inputs
+can change. External gates remain open under the
+[acceptance protocol](../../evaluation/learning/behavioral-acceptance.md)
+and [held-out cases](../../evaluation/learning/held-out-behavior.md).
+
+### Final Release run
+
+Disposable postgres:18 on 127.0.0.1 port 55489 with default pooling and
+OWNDAY_RUN_LEARNING_SMOKE=0. No test exclusion filter on the final command.
+
+```powershell
+dotnet restore OwnDay.slnx
+dotnet build OwnDay.slnx -c Release --no-restore
+dotnet test tests/OwnDay.IntegrationTests/OwnDay.IntegrationTests.csproj -c Release --no-build --filter "FullyQualifiedName~PostgresInboxAnalysisJobTests|FullyQualifiedName~PostgresLearningWorkerTests|FullyQualifiedName~SaveStep_LeaseExpiresDuringWrite|FullyQualifiedName~PostgresTestPoolTests"
+dotnet test OwnDay.slnx -c Release --no-build
+```
+
+Restore and build passed with zero warnings and errors. The separate 47 checks
+overlap the full suite. External skips were MOEX settlement code verification,
+OpenAI Inbox structured output, live English experience and live final assessment.
+
+| Suite | Passed | Failed | Skipped |
+|---|---:|---:|---:|
+| Unit | 969 | 0 | 1 |
+| Integration | 583 | 0 | 3 |
+| Total | 1552 | 0 | 4 |
+
+Full integration duration was 12 min 11 s. No 53300 occurred.
+M08 completed for available offline verification. Manual and live gates remain open.

@@ -12,6 +12,17 @@ The host has retired Inbox analysis, automatic application and the operator
 command. Existing Inbox jobs and analyses remain stored. Previously committed
 outbox messages still drain through the shared deliverer.
 
+During an open exercise, “stop” or “continue” may be an answer. Choose
+“answer” to submit the original text, “pause” or “resume” to navigate.
+Use `/answer` with new text to replace a pending clarification. Cancel
+discards the pending choice and preserves the exercise.
+
+Immediately after an assessment or its explanation, send “оспорить оценку”
+followed by a reason. If another turn intervenes, reopen `/learn_assessment`.
+When timestamps tie, specify the lesson ID. The versioned command
+`/learn_appeal <lesson ID> | <version> | <reason>` remains available.
+A second AI check may use the same provider.
+
 `/version` reports the running bot version, for example `OwnDay 0.7.0`. Find it
 in `/help`. The command leaves the learning dialogue untouched.
 `/changes` shows release notes for the running bot version and links to the
