@@ -28,7 +28,8 @@ public sealed class PostgresLearningAcceptanceTests
 #pragma warning restore EF1003
         try
         {
-            var scopedConnection = connection + ";Search Path=" + schema;
+            using var pool = new PostgresTestPool(connection + ";Search Path=" + schema);
+            var scopedConnection = pool.ConnectionString;
             var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(scopedConnection).Options;
             await using (var setup = new OwnDayDbContext(options)) await setup.Database.MigrateAsync();
             var clock = new TelegramReviewFixture.Clock { Now = new(2026, 11, 6, 15, 0, 0, TimeSpan.Zero) };

@@ -39,6 +39,7 @@ public sealed class PostgresLearningReceiptTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        using var pool = new PostgresTestPool(_connection);
         await using var db = Open();
 #pragma warning disable EF1003 // Same generated schema as InitializeAsync.
         await db.Database.ExecuteSqlRawAsync("DROP SCHEMA " + _schema + " CASCADE");

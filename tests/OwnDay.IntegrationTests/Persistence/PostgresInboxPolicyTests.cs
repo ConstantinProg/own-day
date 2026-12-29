@@ -22,6 +22,7 @@ public sealed class PostgresInboxPolicyTests : IAsyncLifetime
     private readonly string _schema = "ownday_test_" + Guid.NewGuid().ToString("N");
     private readonly CancellationTokenSource _deadline = new(TimeSpan.FromSeconds(60));
     private DbContextOptions<OwnDayDbContext> _options = null!;
+    private string _connection = string.Empty;
     private OwnDayDbContext _admin = null!;
     private static readonly UserId Owner = new(41);
     private CancellationToken Token => _deadline.Token;
@@ -34,14 +35,15 @@ public sealed class PostgresInboxPolicyTests : IAsyncLifetime
 #pragma warning disable EF1003 // Generated GUID schema, never user input.
         await _admin.Database.ExecuteSqlRawAsync("CREATE SCHEMA " + _schema, Token);
 #pragma warning restore EF1003
-        _options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(
-            new NpgsqlConnectionStringBuilder(connection) { SearchPath = _schema }.ConnectionString).Options;
+        _connection = new NpgsqlConnectionStringBuilder(connection) { SearchPath = _schema }.ConnectionString;
+        _options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(_connection).Options;
         await using var db = new OwnDayDbContext(_options);
         await db.Database.MigrateAsync(Token);
     }
 
     public async Task DisposeAsync()
     {
+        using var pool = new PostgresTestPool(_connection);
 #pragma warning disable EF1003 // Same generated schema.
         await _admin.Database.ExecuteSqlRawAsync("DROP SCHEMA " + _schema + " CASCADE");
 #pragma warning restore EF1003

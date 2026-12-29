@@ -29,7 +29,8 @@ public sealed class PostgresProjectLearningTests
         try
         {
             const string previous = "20261106172103_AddLessonVerification";
-            var scopedConnection = connection + ";Search Path=" + schema;
+            using var pool = new PostgresTestPool(connection + ";Search Path=" + schema);
+            var scopedConnection = pool.ConnectionString;
             var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(scopedConnection).Options;
             await using (var setup = new OwnDayDbContext(options))
             {

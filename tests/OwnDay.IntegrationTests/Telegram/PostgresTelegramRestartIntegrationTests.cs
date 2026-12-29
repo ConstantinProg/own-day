@@ -36,7 +36,8 @@ public sealed class PostgresTelegramRestartIntegrationTests
 #pragma warning restore EF1003
         try
         {
-            var scoped = connection + ";Search Path=" + schema;
+            using var pool = new PostgresTestPool(connection + ";Search Path=" + schema);
+            var scoped = pool.ConnectionString;
             var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(scoped).Options;
             await using (var seed = new OwnDayDbContext(options))
             {

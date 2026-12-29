@@ -25,8 +25,8 @@ public sealed class PostgresTelegramInboxDraftTests
 #pragma warning restore EF1003
         try
         {
-            var options = new DbContextOptionsBuilder<OwnDayDbContext>()
-                .UseNpgsql(connectionString + ";Search Path=" + schema).Options;
+            using var pool = new PostgresTestPool(connectionString + ";Search Path=" + schema);
+            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(pool.ConnectionString).Options;
             await using (var setup = new OwnDayDbContext(options))
             {
                 await setup.Database.MigrateAsync();

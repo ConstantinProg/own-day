@@ -40,6 +40,7 @@ public sealed class PostgresLearningWorkerTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        using var pool = new PostgresTestPool(_connection);
         await using var db = Open();
 #pragma warning disable EF1003 // Same isolated GUID schema.
         await db.Database.ExecuteSqlRawAsync("DROP SCHEMA " + _schema + " CASCADE");

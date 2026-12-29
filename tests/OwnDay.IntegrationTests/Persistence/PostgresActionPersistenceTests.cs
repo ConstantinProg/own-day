@@ -33,8 +33,8 @@ public sealed class PostgresActionPersistenceTests
 
         try
         {
-            var options = new DbContextOptionsBuilder<OwnDayDbContext>()
-                .UseNpgsql(connectionString + ";Search Path=" + schema).Options;
+            using var pool = new PostgresTestPool(connectionString + ";Search Path=" + schema);
+            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(pool.ConnectionString).Options;
             var createdAt = new DateTime(2026, 9, 24, 10, 0, 0, DateTimeKind.Utc);
             var completedAt = createdAt.AddHours(2);
 
@@ -140,8 +140,8 @@ public sealed class PostgresActionPersistenceTests
 
         try
         {
-            var options = new DbContextOptionsBuilder<OwnDayDbContext>()
-                .UseNpgsql(connectionString + ";Search Path=" + schema).Options;
+            using var pool = new PostgresTestPool(connectionString + ";Search Path=" + schema);
+            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(pool.ConnectionString).Options;
             await using (var db = new OwnDayDbContext(options))
             {
                 await db.Database.MigrateAsync();

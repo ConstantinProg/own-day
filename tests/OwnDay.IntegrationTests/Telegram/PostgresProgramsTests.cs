@@ -27,7 +27,8 @@ public sealed class PostgresProgramsTests
         try
         {
             const string previous = "20261106122410_AddSpacedReviews";
-            var scopedConnection = connection + ";Search Path=" + schema;
+            using var pool = new PostgresTestPool(connection + ";Search Path=" + schema);
+            var scopedConnection = pool.ConnectionString;
             var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(scopedConnection).Options;
             var source = LearningProgram.Create(new UserId(101), "Algebra", "Beginner", null, "Mathematics",
                 [new("basics", "Basics", []), new("advanced", "Advanced", ["basics"])], null);

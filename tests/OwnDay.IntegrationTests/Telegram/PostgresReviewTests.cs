@@ -28,7 +28,8 @@ public sealed class PostgresReviewTests
         try
         {
             const string previous = "20261106114130_AddAdaptiveTeaching";
-            var scopedConnection = connection + ";Search Path=" + schema + ";Timezone=America/New_York";
+            using var pool = new PostgresTestPool(connection + ";Search Path=" + schema + ";Timezone=America/New_York");
+            var scopedConnection = pool.ConnectionString;
             var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(scopedConnection).Options;
             var clock = new TelegramReviewFixture.Clock { Now = new DateTimeOffset(2026, month, day, 12, 0, 0, TimeSpan.Zero) };
             var teacher = new TelegramReviewFixture.Teacher();

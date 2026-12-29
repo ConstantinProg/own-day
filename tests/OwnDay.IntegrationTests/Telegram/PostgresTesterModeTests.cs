@@ -45,6 +45,7 @@ public sealed partial class PostgresTesterModeTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        using var pool = new PostgresTestPool(_connection);
         if (_connection.Length == 0) return;
         await using var db = Open();
 #pragma warning disable EF1003 // Same generated schema as InitializeAsync.

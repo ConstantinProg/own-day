@@ -44,8 +44,8 @@ public sealed class PostgresInboxConcurrencyTests
 #pragma warning restore EF1003
         try
         {
-            var options = new DbContextOptionsBuilder<OwnDayDbContext>()
-                .UseNpgsql(connectionString + ";Search Path=" + schema).Options;
+            using var pool = new PostgresTestPool(connectionString + ";Search Path=" + schema);
+            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(pool.ConnectionString).Options;
             var capturedAt = new DateTime(2026, 9, 27, 10, 0, 0, DateTimeKind.Utc);
             long inboxId;
             await using (var setup = new OwnDayDbContext(options))
@@ -94,8 +94,8 @@ public sealed class PostgresInboxConcurrencyTests
 #pragma warning restore EF1003
         try
         {
-            var options = new DbContextOptionsBuilder<OwnDayDbContext>()
-                .UseNpgsql(connectionString + ";Search Path=" + schema).Options;
+            using var pool = new PostgresTestPool(connectionString + ";Search Path=" + schema);
+            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(pool.ConnectionString).Options;
             long inboxId;
             await using (var setup = new OwnDayDbContext(options))
             {

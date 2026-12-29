@@ -29,8 +29,8 @@ public sealed class PostgresStructuredItemPersistenceTests
 
         try
         {
-            var options = new DbContextOptionsBuilder<OwnDayDbContext>()
-                .UseNpgsql(connectionString + ";Search Path=" + schema).Options;
+            using var pool = new PostgresTestPool(connectionString + ";Search Path=" + schema);
+            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(pool.ConnectionString).Options;
             await using var db = new OwnDayDbContext(options);
             await db.Database.MigrateAsync();
             var service = new StructuredItemService(new EfStructuredItemStore(db), TimeProvider.System);

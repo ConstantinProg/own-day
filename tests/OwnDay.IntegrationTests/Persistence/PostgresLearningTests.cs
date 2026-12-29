@@ -24,7 +24,8 @@ public sealed class PostgresLearningTests
 #pragma warning restore EF1003
         try
         {
-            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(connection + ";Search Path=" + schema).Options;
+            using var pool = new PostgresTestPool(connection + ";Search Path=" + schema);
+            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(pool.ConnectionString).Options;
             await using var db = new OwnDayDbContext(options);
             const string migration = "20261121000000_AllowLearningAnswerContinuation";
             var previous = db.Database.GetMigrations().TakeWhile(id => id != migration).Last();
@@ -72,7 +73,8 @@ public sealed class PostgresLearningTests
 #pragma warning restore EF1003
         try
         {
-            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(connection + ";Search Path=" + schema).Options;
+            using var pool = new PostgresTestPool(connection + ";Search Path=" + schema);
+            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(pool.ConnectionString).Options;
             await using var db = new OwnDayDbContext(options);
             var migrator = db.GetService<IMigrator>();
             const string previousMigration = "20261105164833_AddLessonDialogue";
@@ -165,7 +167,8 @@ public sealed class PostgresLearningTests
 #pragma warning restore EF1003
         try
         {
-            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(connection + ";Search Path=" + schema).Options;
+            using var pool = new PostgresTestPool(connection + ";Search Path=" + schema);
+            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(pool.ConnectionString).Options;
             await using var db = new OwnDayDbContext(options);
             // This existing migration uses a short timestamp; resolve its name with EF's ID generator.
             var legacyName = db.GetService<IMigrationsIdGenerator>().GetName("202611050001_AddLearningLessons");

@@ -48,6 +48,7 @@ public sealed class PostgresInboxAnalysisJobTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        using var pool = new PostgresTestPool(_connection);
 #pragma warning disable EF1003 // Same GUID schema; cleanup token has its own lifetime.
         using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         await _admin.Database.ExecuteSqlRawAsync("DROP SCHEMA " + _schema + " CASCADE", cleanup.Token);

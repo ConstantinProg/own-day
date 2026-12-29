@@ -25,8 +25,8 @@ public sealed class PostgresInboxAnalysisTests
 #pragma warning restore EF1003
         try
         {
-            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(
-                new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = schema }.ConnectionString).Options;
+            using var pool = new PostgresTestPool(new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = schema }.ConnectionString);
+            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(pool.ConnectionString).Options;
             var owner = new UserId(41);
             var foreign = new UserId(42);
             long itemId;
@@ -143,8 +143,8 @@ public sealed class PostgresInboxAnalysisTests
 #pragma warning restore EF1003
         try
         {
-            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(
-                new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = schema }.ConnectionString).Options;
+            using var pool = new PostgresTestPool(new NpgsqlConnectionStringBuilder(connectionString) { SearchPath = schema }.ConnectionString);
+            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(pool.ConnectionString).Options;
             await using var db = new OwnDayDbContext(options);
             await db.Database.MigrateAsync(token);
             var owner = new UserId(41);

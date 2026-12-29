@@ -33,8 +33,8 @@ public sealed class PostgresInboxPersistenceTests
 
         try
         {
-            var options = new DbContextOptionsBuilder<OwnDayDbContext>()
-                .UseNpgsql(connectionString + ";Search Path=" + schema).Options;
+            using var pool = new PostgresTestPool(connectionString + ";Search Path=" + schema);
+            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(pool.ConnectionString).Options;
             var owner = new UserId(201);
             long projectId;
             long actionId;
@@ -139,8 +139,8 @@ public sealed class PostgresInboxPersistenceTests
 
         try
         {
-            var options = new DbContextOptionsBuilder<OwnDayDbContext>()
-                .UseNpgsql(connectionString + ";Search Path=" + schema).Options;
+            using var pool = new PostgresTestPool(connectionString + ";Search Path=" + schema);
+            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(pool.ConnectionString).Options;
             var alice = new UserId(101);
             var bob = new UserId(102);
             var original = "  raw\n" + new string('Ж', 2000);

@@ -359,6 +359,7 @@ public sealed class PostgresStudyTests
         }
         public async ValueTask DisposeAsync()
         {
+            using var pool = new PostgresTestPool(connection);
 #pragma warning disable EF1003 // Same GUID-derived schema name.
             await admin.Database.ExecuteSqlRawAsync("DROP SCHEMA " + schema + " CASCADE");
 #pragma warning restore EF1003

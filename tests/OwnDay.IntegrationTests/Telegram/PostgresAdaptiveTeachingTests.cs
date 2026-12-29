@@ -26,7 +26,8 @@ public sealed class PostgresAdaptiveTeachingTests
 #pragma warning restore EF1003
         try
         {
-            var scopedConnection = connection + ";Search Path=" + schema;
+            using var pool = new PostgresTestPool(connection + ";Search Path=" + schema);
+            var scopedConnection = pool.ConnectionString;
             var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(scopedConnection).Options;
             const string previousMigration = "20261105191515_AddLearnerKnowledge";
             var original = LearningProgram.Create(new UserId(101), "algebra", "Beginner", null, "Mathematics",

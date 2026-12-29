@@ -26,8 +26,8 @@ public sealed class PostgresTelegramOutboxDeliveryTests
 #pragma warning restore EF1003
         try
         {
-            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(
-                new NpgsqlConnectionStringBuilder(connection) { SearchPath = schema }.ConnectionString).Options;
+            using var pool = new PostgresTestPool(new NpgsqlConnectionStringBuilder(connection) { SearchPath = schema }.ConnectionString);
+            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(pool.ConnectionString).Options;
             var clock = new Clock();
             await using var db = new OwnDayDbContext(options);
             await db.Database.MigrateAsync();
@@ -88,8 +88,8 @@ public sealed class PostgresTelegramOutboxDeliveryTests
 #pragma warning restore EF1003
         try
         {
-            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(
-                new NpgsqlConnectionStringBuilder(connection) { SearchPath = schema }.ConnectionString).Options;
+            using var pool = new PostgresTestPool(new NpgsqlConnectionStringBuilder(connection) { SearchPath = schema }.ConnectionString);
+            var options = new DbContextOptionsBuilder<OwnDayDbContext>().UseNpgsql(pool.ConnectionString).Options;
             var clock = new Clock();
             var sender = new FailOnceSender();
             await using (var db = new OwnDayDbContext(options))

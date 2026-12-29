@@ -29,3 +29,14 @@ Baseline unit 944 passed, 1 skipped. Integration 203 passed, 3 skipped,
 372 failed with PostgreSQL 53300 (per-schema pools exhausted 100 connections).
 Recheck running with Pooling=false on unchanged binaries. Use this setting below.
 M00 Completed for baseline inventory. No product failure inferred from 53300.
+
+6ad590b post-commit review checked SHA, scope and failure counts against logs. No findings.
+
+## Separate PostgreSQL test reliability task
+
+Reproduced 53300 with default pooling. Disposable PostgresTestPool clears only the
+unique Search Path pool after use in 24 fixtures. Two other fixtures already clear it.
+Shared admin connections and the explicit observability pool remain unchanged.
+Release integration filter FullyQualifiedName~PostgresTestPoolTests passed 1/1.
+Backend PID changed on reopening the cleared pool and stayed stable in the other pool.
+Full pooled run started with default PostgreSQL connection limit and no Pooling override.
