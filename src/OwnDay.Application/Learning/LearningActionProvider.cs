@@ -11,6 +11,7 @@ public static class LearningActionProvider
         DialogueReplyKind.ConfirmFinish or DialogueReplyKind.ConfirmProgramSelection or DialogueReplyKind.ConfirmProgramCreation or
             DialogueReplyKind.ConfirmGoalIntent or DialogueReplyKind.ConfirmProgramSwitch or DialogueReplyKind.ConfirmGoalSwitch or
             DialogueReplyKind.ConfirmRouteEdit or DialogueReplyKind.ConfirmGoalUpdate => [new(LearningActionKind.Confirm), new(LearningActionKind.Reject)],
+        DialogueReplyKind.ChooseAnswerOrNavigation => [new(LearningActionKind.ClarifyAnswer), new(LearningActionKind.ClarifyPause), new(LearningActionKind.ClarifyContinue)],
         DialogueReplyKind.ChooseAnswerOrQuestion => [new(LearningActionKind.ClarifyAnswer), new(LearningActionKind.ClarifyQuestion)],
         DialogueReplyKind.ChooseQuestionOrGoal => [new(LearningActionKind.ClarifyQuestion), new(LearningActionKind.ClarifyGoal)],
         DialogueReplyKind.ChoosePauseOrResume => [new(LearningActionKind.ClarifyPause), new(LearningActionKind.ClarifyContinue)],

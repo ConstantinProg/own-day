@@ -146,6 +146,9 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
             if (turn.SourceOrder <= context.ResponseAfterSourceOrder) return Reply(context, DialogueReplyKind.NeedBinding);
             return new(context, DialogueOperationKind.ProposeGoalUpdate, goalUpdate);
         }
+        var cancel = command == DialogueOperationKind.Cancel || command is null &&
+            (normalized is "отмена" or "cancel" || normalized == "нет" && context.PendingConfirmation is not null);
+        var help = command is null && normalized is "помощь" or "help" or "что дальше" or "как продолжить";
         var returning = false;
         if (sessions is not null && turn.SessionSourceOrder > 0)
         {
@@ -153,7 +156,7 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
                 return await EndSessionAsync(context, turn, lesson, program, english, token);
 
             var sessionAction = command ?? naturalAction;
-            if (program is not null && sessionAction is not (DialogueOperationKind.Progress or DialogueOperationKind.Finish or
+            if (!help && !cancel && program is not null && sessionAction is not (DialogueOperationKind.Pause or DialogueOperationKind.Progress or DialogueOperationKind.Finish or
                     DialogueOperationKind.Confirm or DialogueOperationKind.Cancel or DialogueOperationKind.None))
                 returning = await sessions.RecordActivityAsync(turn, program.Id, lesson, token);
             if (returning && lesson is not null && (sessionAction != DialogueOperationKind.Resume ||
@@ -173,8 +176,7 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
         if (lesson is null && program is null && command is null && !anotherExercise &&
             (consultationEnabled || context.Consultation is not null))
             return await FirstGoalConsultation.DecideAsync(context, turn, resolver, token);
-        if (command == DialogueOperationKind.Cancel || command is null &&
-            (normalized is "отмена" or "cancel" || normalized == "нет" && context.PendingConfirmation is not null))
+        if (cancel)
         {
             context.Synchronize(lesson, turn.Now, turn.SourceOrder);
             return Reply(context, DialogueReplyKind.Cancelled);
@@ -204,7 +206,15 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
             return resolved with { Audit = new("confirmation_resolved", Confirmation: confirmedProposal,
                 OriginalRequestId: confirmedProposal.OriginalRequestId, ChosenAction: confirmedProposal.Operation) };
         }
-        if (context.PendingConfirmation is not null && naturalAction is DialogueOperationKind.Pause or DialogueOperationKind.Resume)
+        if ((context.PendingConfirmation is not null || context.PendingClarification is not null) &&
+            (help || naturalAction is DialogueOperationKind.Pause or DialogueOperationKind.Resume) &&
+            contextual is null && (context.PendingClarification is not { } menu ||
+                bound && (menu.SourceOrder == 0 || turn.IsAfterSourceOrder(menu.SourceOrder))))
+            context.Synchronize(lesson, turn.Now, turn.SourceOrder);
+        if (context.PendingClarification is { } pending && bound &&
+            (command == DialogueOperationKind.Answer || command is null && Choice(normalized) is null &&
+                normalized.Length > 0 && !normalized.All(char.IsDigit) && !LooksLikeChoiceAnswer(lesson, turn.Text)) &&
+            (pending.SourceOrder == 0 || turn.IsAfterSourceOrder(pending.SourceOrder)))
             context.Synchronize(lesson, turn.Now);
         if (context.PendingConfirmation is { } confirmation && command is null)
             return ConfirmationReply(context, confirmation);
@@ -349,7 +359,7 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
                 [lesson!.AssessmentContent?.StructuredRubric?.QuestionText() ?? lesson.ResponseQuestion], english));
         if (command is { } explicitAction)
             return await DecideActionAsync(context, turn, explicitAction, turn.Text, lesson, program, stamp, false, bound, token);
-        if (normalized is "помощь" or "help" or "что дальше" or "как продолжить")
+        if (help)
             return lesson is null ? new(context, null, "", new(DialogueReplyKind.NoActiveLesson, InEnglish: english)) : Recap(context, lesson);
         if (lesson is null && program is not null && FirstGoalConsultation.IsExplicitStudyGoal(normalized))
             return new(context, null, "", new(programSwitchEnabled ? DialogueReplyKind.AskNewGoal : DialogueReplyKind.NoActiveLesson, InEnglish: english));
@@ -357,6 +367,10 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
         if (normalized is "другая тема" or "другая цель" or "another topic" or "another goal")
             return OpenChoice(context, turn, stamp, [DialogueOperationKind.Clarify, DialogueOperationKind.ChangeGoal]);
         var awaiting = lesson?.AcceptsAnswer == true;
+        if (awaiting && lesson!.Choice is null && normalized is "stop" or "continue")
+            return bound ? OpenChoice(context, turn, stamp,
+                [DialogueOperationKind.Answer, DialogueOperationKind.Pause, DialogueOperationKind.Resume])
+                : Reply(context, DialogueReplyKind.NeedBinding);
         if (naturalAction is { } action && (!awaiting || lesson?.Choice is not null ||
             action is not (DialogueOperationKind.Clarify or DialogueOperationKind.RevealSolution) || IsExampleRequest(normalized.TrimEnd('?'))))
             return await DecideActionAsync(context, turn, action, turn.Text, lesson, program, stamp, false, bound, token);
@@ -485,7 +499,7 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
             return new(context, null, "", new(DialogueReplyKind.DiagnosticQuestion, [question], english));
         }
         if (!answering) return new(context, null, "", new(DialogueReplyKind.DiagnosticOffer, InEnglish: english));
-        if (bound && !skip && action is null && normalized is not ("помощь" or "help") &&
+        if (bound && !skip && action is null && normalized is not ("помощь" or "help" or "не знаю" or "i don't know" or "объясни задание" or "explain the task") &&
             !turn.Text.TrimEnd().EndsWith('?'))
             return new(context, DialogueOperationKind.CompleteDiagnostic, turn.Text);
         return new(context, null, "", new(DialogueReplyKind.DiagnosticQuestion, [question], english));
@@ -599,7 +613,8 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
             { Audit = new("clarification_published", Clarification: context.PendingClarification, OriginalRequestId: turn.RequestId) };
     }
     private static DialogueDecision ChoiceReply(DialogueContext context, IReadOnlyCollection<DialogueOperationKind> allowed) =>
-        Reply(context, allowed.Contains(DialogueOperationKind.Answer)
+        Reply(context, allowed.Contains(DialogueOperationKind.Answer) && allowed.Contains(DialogueOperationKind.Pause)
+            ? DialogueReplyKind.ChooseAnswerOrNavigation : allowed.Contains(DialogueOperationKind.Answer)
             ? DialogueReplyKind.ChooseAnswerOrQuestion : allowed.Contains(DialogueOperationKind.ChangeGoal)
                 ? DialogueReplyKind.ChooseQuestionOrGoal : DialogueReplyKind.ChoosePauseOrResume);
     private static DialogueDecision ConfirmationReply(DialogueContext context, DialogueConfirmation proposal) => new(context, null, "",

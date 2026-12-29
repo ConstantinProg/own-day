@@ -279,6 +279,54 @@ public sealed class LearningDialogueServiceTests
         Assert.Equal(0, resolver.Calls);
     }
 
+    [Theory]
+    [InlineData("пауза", true)]
+    [InlineData("продолжим", true)]
+    [InlineData("stop", false)]
+    [InlineData("continue", false)]
+    public async Task Decide_OpenImperative_DistinguishesNavigationFromPossibleAnswers(string text, bool pending)
+    {
+        var lesson = Lesson.Start(Owner, "English", "Theory", "Translate the imperative into English.");
+        var context = DialogueContext.Create(Owner, lesson, Now);
+        if (pending)
+            context.OpenClarification(Guid.NewGuid(), [DialogueOperationKind.Answer, DialogueOperationKind.Clarify], Stamp, Now);
+        var resolver = new Resolver(LearningIntent.Answer);
+        var result = await new LearningDialogueService(new Store { Context = context }, resolver).DecideAsync(
+            new(Guid.NewGuid(), Owner, null, text, lesson.Id, context.PromptId, Now.AddSeconds(1), Now.AddSeconds(1)),
+            lesson, null, Stamp, default);
+        if (pending)
+        {
+            Assert.Null(context.PendingClarification);
+            if (text == "пауза") Assert.Equal(DialogueOperationKind.Pause, result.Execute);
+        }
+        else
+        {
+            Assert.Null(result.Execute);
+            Assert.Contains(DialogueOperationKind.Answer, context.PendingClarification!.Allowed);
+        }
+        Assert.Equal(0, resolver.Calls);
+    }
+
+    [Theory]
+    [InlineData("не знаю")]
+    [InlineData("объясни задание")]
+    [InlineData("explain the task")]
+    [InlineData("help")]
+    [InlineData("пауза")]
+    public async Task Decide_DiagnosticHelp_DoesNotSubmitEvidence(string text)
+    {
+        const string question = "What is an order?";
+        var program = new DialogueProgramSnapshot(Guid.NewGuid(), "Markets", "Finance", 1,
+            PendingDiagnosticQuestion: question, HasSubjectDiagnostic: true);
+        var context = DialogueContext.Create(Owner, null, Now);
+        context.BindDiagnosticQuestion(program.Id, question, Now, 1);
+        var decision = await new LearningDialogueService(new Store { Context = context }, new Resolver(LearningIntent.Answer))
+            .DecideAsync(new(Guid.NewGuid(), Owner, null, text, null, context.PromptId, Now, Now, SourceOrder: 2),
+                null, program, Stamp, default);
+        Assert.Null(decision.Execute);
+        Assert.True(context.MatchesDiagnosticQuestion(program.Id, question));
+    }
+
     private sealed record Dataset(string Version, Scenario[] Scenarios);
     private sealed record Scenario(string Id, string Input, string? Question, string? Status, string? Proposal,
         string? Action, string? Pending, int Calls, string[]? Allowed);

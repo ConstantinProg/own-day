@@ -6,6 +6,23 @@ namespace OwnDay.IntegrationTests.Telegram;
 
 public sealed partial class PostgresLearningProviderTests
 {
+    [Theory]
+    [InlineData("пауза")]
+    [InlineData("/learn_pause")]
+    public async Task Post_FirstPauseAfterEnd_PausesWithoutOpeningSession(string pause)
+    {
+        var probe = new Probe("");
+        using var host = ConsultationHost(probe);
+        using var client = host.CreateClient();
+        string[] turns = ["Хочу изучить TypeScript", "Типизировать ответы API", "Начинаю с нуля", "Продолжим",
+            "К упражнению", "/learn_end_session", pause];
+        for (var index = 0; index < turns.Length; index++) await SendEnglishAsync(client, index + 1, turns[index]);
+        await using var db = Open();
+        Assert.Equal(LessonStatus.Paused, (await db.Set<Lesson>().SingleAsync()).Status);
+        Assert.False(await db.Set<LearningSession>().AnyAsync(session => session.EndedAt == null));
+        Assert.Empty(probe.AssessedAnswers);
+    }
+
     [Fact]
     public async Task Post_SessionEndsAndExpiresAcrossRestart_PreservesTheQuestionAndRejectsTheLateAnswer()
     {

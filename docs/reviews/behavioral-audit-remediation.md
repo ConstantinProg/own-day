@@ -40,3 +40,18 @@ Shared admin connections and the explicit observability pool remain unchanged.
 Release integration filter FullyQualifiedName~PostgresTestPoolTests passed 1/1.
 Backend PID changed on reopening the cleared pool and stayed stable in the other pool.
 Full pooled run started with default PostgreSQL connection limit and no Pooling override.
+
+8951693 review verified schema keys including timezone, teardown ordering and no global clears.
+No significant findings. Later runs use default pooling.
+
+## M01 - Completed
+
+BD-04/05, BR-01 reproduced in four OpenImperative unit and two FirstPauseAfterEnd
+hosted cases before changes. LearningDialogueService now handles interruption and
+bound replacement input, separates pause/help/cancel from activity, and offers
+text or buttons for ambiguous stop/continue. Keep the existing late-answer recap
+and original durable request. A late submission still requires resubmission because
+the session boundary alone does not establish intent. No automatic grading.
+DiagnosticHelp guards non-answers. Release filter Dialogue passed 92, hosted
+FirstPauseAfterEnd and SessionEndsAndExpires passed 3 including restart and late answer
+(in a run with one expected M02 failure). Broader linguistic coverage remains external.
