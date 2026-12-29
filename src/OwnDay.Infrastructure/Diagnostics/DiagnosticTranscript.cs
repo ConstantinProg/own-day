@@ -19,6 +19,7 @@ internal sealed class DiagnosticTranscript
         turn.EventIds.Add(row.Id);
         if (row.Category == "llm" || row.Code is "dialogue_interpreted" or "generation_policy_prepared" or
             "generation_policy_selected" or "answer_followup_proposed" or "mastery_proposed" or "decision_proposed" or
+            "format_change_proposed" or "state_change_proposed" or "commit_outcome_unknown" or
             "decision_rejected" or "state_change_committed" or "transaction_committed" or "state_change_rolled_back")
             turn.DecisionTrace.Add(new(row.Id, row.Code, row.EntityId, row.AttemptNumber));
         var detail = Child(data, "detail");

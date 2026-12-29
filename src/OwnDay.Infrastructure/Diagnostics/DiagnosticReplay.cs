@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OwnDay.Application.Learning.Requests;
 
 namespace OwnDay.Infrastructure.Diagnostics;
 
@@ -6,11 +7,13 @@ namespace OwnDay.Infrastructure.Diagnostics;
 internal sealed class DiagnosticReplay
 {
     private readonly Dictionary<Guid, Operation> _operations = [];
+    private Guid? _commitEventId;
     private readonly List<Guid> _changes = [];
     private readonly HashSet<string> _gaps = ["partial_initial_state", "best_effort_journal"];
 
     internal void Include(DiagnosticEvent row, JsonElement data)
     {
+        if (row.Code == "transaction_committed") _commitEventId = row.Id;
         if (row.Code == "state_change_committed")
         {
             _changes.Add(row.Id);
@@ -29,9 +32,11 @@ internal sealed class DiagnosticReplay
                 break;
             case "llm_call_started":
                 operation.PromptEventId = row.Id;
+                if (!HasDetail(data, "messages")) _gaps.Add("missing_prompt");
                 break;
             case "llm_response_received":
                 operation.ResponseEventId = row.Id;
+                if (!HasDetail(data, "text")) _gaps.Add("missing_visible_response");
                 break;
             case "provider_attempt_failed":
                 operation.FailureEventId = row.Id;
@@ -63,7 +68,15 @@ internal sealed class DiagnosticReplay
             turn?.RequestId, turn?.Outcome, operations = _operations.Values,
             committedChangeEventIds = _changes,
             initialStateSources = new[] { "provider_attempt_admitted.input", "state_change_committed.change.changes.previous" },
-            expectedTransitions = Array.Empty<string>()
+            expectedTransitions = _commitEventId is { } commit ? new[]
+            {
+                new
+                {
+                    conditionEventId = commit, contract = "learning_apply",
+                    from = LearningRequestStatus.Running, to = LearningRequestStatus.Completed,
+                    appliedOperation = "command", atomicReplyIntents = true
+                }
+            } : []
         };
     }
 

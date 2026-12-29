@@ -93,6 +93,11 @@ public sealed partial class PostgresTesterModeTests
         }, default);
         Assert.Equal("incident_unavailable", denied.Error);
         Assert.Null(denied.Bytes);
+        await PostAsync(client, 996, "/tester_reset");
+        await CallbackAsync(client, 997, (await ReadButtonsAsync())[0]);
+        Assert.False(await db.Set<DiagnosticEvent>().AnyAsync(row => row.OwnerId == Tester.Value));
+        Assert.True(await db.Set<DiagnosticEvent>().AnyAsync(row => row.OwnerId == Other.Value));
+        Assert.False(await db.Set<DiagnosticExportJob>().AnyAsync(row => row.OwnerId == Tester.Value));
     }
 
     [Fact]
@@ -254,6 +259,12 @@ public sealed partial class PostgresTesterModeTests
         var root = package.RootElement;
         var replay = root.GetProperty("replay");
         Assert.Equal("partial", replay.GetProperty("status").GetString());
+        var contract = Assert.Single(replay.GetProperty("expectedTransitions").EnumerateArray());
+        var snapshot = root.GetProperty("snapshot");
+        Assert.Equal(contract.GetProperty("to").GetString(),
+            Assert.Single(snapshot.GetProperty("requests").EnumerateArray()).GetProperty("status").GetString());
+        Assert.Equal(contract.GetProperty("appliedOperation").GetString(),
+            Assert.Single(snapshot.GetProperty("requestOperations").EnumerateArray()).GetProperty("step").GetString());
         Assert.NotEmpty(replay.GetProperty("committedChangeEventIds").EnumerateArray());
         var operations = replay.GetProperty("operations").EnumerateArray().ToArray();
         var assessment = Assert.Single(operations, op => op.GetProperty("resultEventId").ValueKind == JsonValueKind.String);
