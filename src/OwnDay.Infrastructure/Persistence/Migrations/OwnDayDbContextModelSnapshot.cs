@@ -60,6 +60,7 @@ public partial class OwnDayDbContextModelSnapshot : ModelSnapshot
             b.Property<int>("Mode").HasColumnType("integer");
             b.Property<DateTime>("ReceivedAt").HasColumnType("timestamp with time zone");
             b.Property<bool>("InRussian").HasColumnType("boolean");
+            b.Property<Guid?>("IncidentId").HasColumnType("uuid");
             b.HasKey("UpdateId");
             b.HasIndex("OwnerId").IsUnique();
             b.HasIndex("ReceivedAt", "UpdateId");

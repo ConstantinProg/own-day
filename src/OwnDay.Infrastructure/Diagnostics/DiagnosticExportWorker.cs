@@ -114,6 +114,8 @@ internal sealed class DiagnosticExportWorker(IServiceScopeFactory scopes, IOptio
         ("no_requests", false) => "There are no user requests yet.",
         ("export_size_limit", true) => "Экспорт превысил допустимый размер. Попробуйте /export recent или /export last.",
         ("export_size_limit", false) => "The export exceeds the size limit. Try /export recent or /export last.",
+        ("incident_unavailable", true) => "Инцидент недоступен или срок хранения истёк.",
+        ("incident_unavailable", false) => "The incident is unavailable or expired.",
         ("export_timeout", true) => "Время формирования экспорта истекло. Попробуйте ещё раз.",
         ("export_timeout", false) => "The export timed out. Try again.",
         (_, true) => "Не удалось прочитать диагностические данные. Попробуйте позже.",

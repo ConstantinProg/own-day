@@ -23,6 +23,45 @@ namespace OwnDay.IntegrationTests.Telegram;
 public sealed partial class PostgresTesterModeTests
 {
     [Fact]
+    public async Task Post_Feedback_IsPrivateIdempotentAndExportedByOwner()
+    {
+        using var host = Host();
+        using var client = host.CreateClient();
+        await PostAsync(client, 990, "/feedback unauthorized");
+        await AuthorizeAsync(client);
+        await PostAsync(client, 991, "/learn_next");
+        await PostAsync(client, 992, "/feedback Wrong exercise");
+        await PostAsync(client, 992, "/feedback duplicate");
+        await PostAsync(client, 993, "/feedback password=private");
+        await using var db = Open();
+        var incidents = await db.Set<DiagnosticEvent>().Where(row => row.Code == DiagnosticIncident.Code).ToListAsync();
+        Assert.Equal(2, incidents.Count);
+        Assert.DoesNotContain(incidents, row => row.Data.Contains("private", StringComparison.Ordinal));
+        var incident = Assert.Single(incidents, row => row.Data.Contains("Wrong exercise", StringComparison.Ordinal));
+        Assert.NotNull(incident.RequestId);
+        Assert.Empty(await db.Set<DiagnosticExportJob>().ToListAsync());
+        await PostAsync(client, 994, $"/export incident {incident.Id}");
+        var job = Assert.Single(await db.Set<DiagnosticExportJob>().ToListAsync());
+        await using var scope = host.Services.CreateAsyncScope();
+        var reader = scope.ServiceProvider.GetRequiredService<DiagnosticExportReader>();
+        var export = await reader.BuildAsync(job, default);
+        using var json = JsonDocument.Parse(export.Bytes!);
+        Assert.Equal(incident.Id, json.RootElement.GetProperty("metadata").GetProperty("incidentId").GetGuid());
+        var marker = Assert.Single(json.RootElement.GetProperty("timeline").EnumerateArray(),
+            item => item.GetProperty("code").GetString() == DiagnosticIncident.Code);
+        Assert.Equal(incident.Id, marker.GetProperty("id").GetGuid());
+        var foreign = incident with { Id = Guid.NewGuid(), OwnerId = Other.Value };
+        db.Add(foreign);
+        await db.SaveChangesAsync();
+        var denied = await reader.BuildAsync(new DiagnosticExportJob
+        {
+            Mode = DiagnosticExportMode.Incident, OwnerId = Tester.Value, IncidentId = foreign.Id
+        }, default);
+        Assert.Equal("incident_unavailable", denied.Error);
+        Assert.Null(denied.Bytes);
+    }
+
+    [Fact]
     public async Task Post_ExportRequiresPrivateAuthorizedTester_DoesNotQueueUnauthorizedOrGroupRequests()
     {
         using var host = Host();

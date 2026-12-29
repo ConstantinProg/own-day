@@ -139,7 +139,8 @@ public sealed class TelegramUpdateHandler : ITelegramUpdateHandler
         var now = _timeProvider.GetUtcNow().UtcDateTime;
         var commandName = (route as TelegramUpdateRouteResult.Dispatch)?.Command.Name;
         var containsSecret = TesterModeService.ContainsSecretPrefix(update.Message?.Text);
-        if ((containsSecret || TesterModeService.IsTesterCommand(commandName) || commandName == "export") &&
+        var diagnosticCommand = commandName is "export" or "feedback";
+        if ((containsSecret || TesterModeService.IsTesterCommand(commandName) || diagnosticCommand) &&
             !(update.Message is { From.Id: > 0, Chat.Type: ChatType.Private } input &&
                 input.Chat.Id == input.From.Id))
             return;
@@ -157,7 +158,7 @@ public sealed class TelegramUpdateHandler : ITelegramUpdateHandler
         var correlation = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(
             FormattableString.Invariant($"OwnDay/Telegram/{user.Value}/{update.Id}"))).AsSpan(0, 16));
         // Capture without holding a business connection. The writer checks the generation again.
-        var captured = _journal is not null && !containsSecret && commandName != "export" &&
+        var captured = _journal is not null && !containsSecret && !diagnosticCommand &&
             !TesterModeService.IsTesterCommand(commandName) && route is not TelegramUpdateRouteResult.TesterAction
             ? await _journal.CaptureAsync(user, correlation, null, null, cancellationToken) : null;
 
@@ -188,7 +189,7 @@ public sealed class TelegramUpdateHandler : ITelegramUpdateHandler
                 $"SELECT pg_advisory_xact_lock({user.Value})", cancellationToken);
         }
 
-        if (commandName == "export" && !containsSecret)
+        if (diagnosticCommand && !containsSecret)
         {
             await HandleExportAsync(update, (TelegramUpdateRouteResult.Dispatch)route, user, now, transaction, cancellationToken);
             return;
@@ -372,7 +373,14 @@ public sealed class TelegramUpdateHandler : ITelegramUpdateHandler
         string? reply = null;
         if (_testerMode is null || !await _testerMode.CanExportAsync(user, token))
             reply = russian ? "Экспорт доступен только в активном режиме тестировщика." : "Export requires active Tester Mode.";
-        else if (!DiagnosticExportCommand.TryParse(dispatch.Command.Arguments, out var mode))
+        else if (dispatch.Command.Name == "feedback" && _dbContext.Database.IsNpgsql())
+        {
+            var incident = await DiagnosticIncident.RegisterAsync(_dbContext, user, now, dispatch.Command.Arguments,
+                _diagnosticText, _applicationVersion, token);
+            reply = russian ? $"Инцидент зарегистрирован.\n/export incident {incident}" :
+                $"Incident recorded.\n/export incident {incident}";
+        }
+        else if (!DiagnosticExportCommand.TryParse(dispatch.Command.Arguments, out var mode, out var incidentId))
             reply = russian ? "Команды: /export, /export recent, /export last." : "Use /export, /export recent, or /export last.";
         else if (!_dbContext.Database.IsNpgsql())
             reply = russian ? "Экспорт сейчас недоступен." : "Diagnostics export is unavailable.";
@@ -382,7 +390,7 @@ public sealed class TelegramUpdateHandler : ITelegramUpdateHandler
             reply = russian ? "Предыдущий экспорт ещё обрабатывается." : "The previous export is still pending.";
         else
             _dbContext.Add(new DiagnosticExportJob { UpdateId = update.Id, OwnerId = user.Value, Mode = mode,
-                ReceivedAt = now, InRussian = russian });
+                ReceivedAt = now, InRussian = russian, IncidentId = incidentId });
         await CommitRepliesAsync(update, user.Value, reply is null ? [] : [reply], now, transaction, token, deleteCommand: false);
     }
 

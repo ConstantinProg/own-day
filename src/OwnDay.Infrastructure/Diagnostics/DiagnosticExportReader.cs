@@ -46,8 +46,16 @@ internal sealed partial class DiagnosticExportReader(OwnDayDbContext db, TesterM
             : null;
         if (job.Mode == DiagnosticExportMode.Last && receipt is null)
             return new(null, null, "no_requests");
+        if (job.Mode == DiagnosticExportMode.Incident)
+        {
+            var incident = await events.SingleOrDefaultAsync(row => row.Id == job.IncidentId &&
+                row.Code == DiagnosticIncident.Code, token);
+            if (incident is null) return new(null, null, "incident_unavailable");
+            receipt = new(incident.RequestId ?? incident.Id, incident.RequestId);
+            events = events.Where(row => row.Code != DiagnosticIncident.Code || row.Id == incident.Id);
+        }
         if (receipt is not null)
-            events = events.Where(row => row.CorrelationId == receipt.CorrelationId ||
+            events = events.Where(row => row.Id == job.IncidentId || row.CorrelationId == receipt.CorrelationId ||
                 receipt.RequestId != null && row.RequestId == receipt.RequestId);
         if (job.Mode == DiagnosticExportMode.Recent)
             events = events.OrderByDescending(row => row.OccurredAt).ThenByDescending(row => row.Id).Take(100);
@@ -99,7 +107,7 @@ internal sealed partial class DiagnosticExportReader(OwnDayDbContext db, TesterM
         {
             schemaVersion = 1, mode = job.Mode, snapshotAtUtc = now, historyFromUtc = cutoff,
             historyToUtc = now, ownerId = owner.Value, applicationVersion = version.Version, version.CommitSha,
-            requestId = receipt?.RequestId, correlationId = receipt?.CorrelationId
+            job.IncidentId, requestId = receipt?.RequestId, correlationId = receipt?.CorrelationId
         });
 
         writer.WriteStartObject("snapshot");

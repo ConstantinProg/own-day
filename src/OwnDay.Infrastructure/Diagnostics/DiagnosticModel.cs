@@ -7,7 +7,8 @@ public enum DiagnosticExportMode
 {
     Full,
     Recent,
-    Last
+    Last,
+    Incident
 }
 
 internal sealed class DiagnosticExportJob
@@ -15,6 +16,7 @@ internal sealed class DiagnosticExportJob
     public int UpdateId { get; init; }
     public long OwnerId { get; init; }
     public DiagnosticExportMode Mode { get; init; }
+    public Guid? IncidentId { get; init; }
     public DateTime ReceivedAt { get; init; }
     public bool InRussian { get; init; }
 }
