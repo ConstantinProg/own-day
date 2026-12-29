@@ -17,7 +17,7 @@ internal sealed record DiagnosticFields(string? Status = null, string? Error = n
     string? CancellationSource = null, int? DeadlineSeconds = null);
 
 public sealed class DiagnosticJournal(IServiceScopeFactory scopes, IOptions<DiagnosticOptions> options,
-    TesterModeOptions tester, TimeProvider clock)
+    TesterModeOptions tester, TimeProvider clock, ApplicationVersion? build = null)
 {
     private static readonly AsyncLocal<Context?> Current = new();
     private readonly Channel<DiagnosticEvent> _channel = Channel.CreateBounded<DiagnosticEvent>(
@@ -97,7 +97,7 @@ public sealed class DiagnosticJournal(IServiceScopeFactory scopes, IOptions<Diag
             try
             {
                 json = JsonSerializer.Serialize(new { fields, detail = omission is null ? detail!() : null,
-                    detailOmitted = omission }, JsonSerializerOptions.Web);
+                    detailOmitted = omission, build, policyVersion = build?.CommitSha ?? build?.Version }, JsonSerializerOptions.Web);
             }
             catch (Exception) when (omission is null)
             {

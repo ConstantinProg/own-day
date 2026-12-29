@@ -21,7 +21,8 @@ using OwnDay.Infrastructure.Diagnostics;
 namespace OwnDay.Infrastructure.Learning;
 
 public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, IOptions<LearningRequestProcessingOptions> options,
-    LearningProviderExecutor provider, TelegramActionKeyboard keyboard, DiagnosticJournal? journal = null)
+    LearningProviderExecutor provider, TelegramActionKeyboard keyboard, DiagnosticJournal? journal = null,
+    DiagnosticText? diagnosticText = null)
     : ILearningRequestRunner
 {
     public async Task<bool> RunAsync(LearningRequestLease lease, int maxAttempts, CancellationToken token)
@@ -59,6 +60,11 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
                             formatReason = generation.RequestedFormat is null ? generation.FormatReason : "user_request",
                             proposedChoice = generation.PreferredChoice?.ToString(),
                             isReview = generation.IsReview,
+                            strategy = generation.Teaching?.Action.ToString(),
+                            strategyReason = diagnosticText?.Filter(generation.Teaching?.Reason),
+                            mastery = generation.Teaching?.State.Mastery.ToString(),
+                            depth = generation.RouteDepth?.ToString(),
+                            preferences = diagnosticText?.Json(JsonSerializer.Serialize(generation.Personalization?.EffectivePreferences())),
                             recentQuestionCount = generation.PreviousQuestions?.Length ?? 0,
                             startingLevel = generation.Program?.StartingLevel?.ToString(),
                             startingLevelSource = generation.Program?.StartingLevelSource

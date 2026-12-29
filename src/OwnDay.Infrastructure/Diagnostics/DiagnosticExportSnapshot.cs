@@ -89,13 +89,25 @@ internal sealed partial class DiagnosticExportReader
         writer.WriteStartObject("knowledge");
         await Rows("skills", db.Set<Skill>().AsNoTracking().Where(row => row.UserId == owner).OrderBy(row => row.Id),
             row => new { row.Id, title = text.Filter(row.Title), description = text.Filter(row.Description) });
+        var histories = new Dictionary<Guid, List<LearningEvidence>>();
+        object ReconstructMastery(LearningEvidence observation)
+        {
+            if (!histories.TryGetValue(observation.SkillId, out var history))
+                histories.Add(observation.SkillId, history = []);
+            if (history.Count >= 128) return new { status = "history_limit" };
+            var previous = LearnerSkillState.Evaluate(history);
+            history.Add(observation);
+            var current = LearnerSkillState.Evaluate(history);
+            return new { status = "derived_from_current_evidence", previous = previous.Mastery, current = current.Mastery };
+        }
+
         await Rows("evidence", db.Set<LearningEvidence>().AsNoTracking().Where(row => row.UserId == owner)
             .OrderBy(row => row.ObservedAt).ThenBy(row => row.LessonId), row => new
             {
                 row.LessonId, row.SkillId, row.ObservedAt, answer = text.Filter(row.Answer),
                 assessmentFeedback = text.Filter(row.AssessmentFeedback), row.AssessedCorrect, row.AiAssessedCorrect,
                 row.DeterministicIsCorrect, row.AssessmentStatus, row.EffectiveAssessmentStatus, row.Assistance, row.IsReview,
-                row.ReassessmentCredit,
+                row.ReassessmentCredit, reconstructedMastery = ReconstructMastery(row),
                 assessmentSource = text.Filter(row.AssessmentSource), method = text.Filter(row.Method),
                 rubricEvidence = Safe(row.RubricEvidence), choiceEvidence = Safe(row.ChoiceEvidence), reviews = Safe(row.ReviewHistory)
             });

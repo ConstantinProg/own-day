@@ -1,11 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using OwnDay.Application.Learning;
 using OwnDay.Domain;
+using OwnDay.Infrastructure.Diagnostics;
 using OwnDay.Domain.Learning;
 
 namespace OwnDay.Infrastructure.Persistence;
 
-public sealed class EfKnowledgeStore(OwnDayDbContext db) : IKnowledgeStore
+public sealed class EfKnowledgeStore(OwnDayDbContext db, DiagnosticJournal? journal = null) : IKnowledgeStore
 {
     private IQueryable<Skill> LearningSkills => db.Set<Skill>().Where(skill => !db.Set<Lesson>().Any(lesson =>
         lesson.UserId == skill.UserId && lesson.SkillId == skill.Id && lesson.GoalAssessmentRouteVersion != null));
@@ -110,8 +111,17 @@ public sealed class EfKnowledgeStore(OwnDayDbContext db) : IKnowledgeStore
     {
         var stored = await db.Set<LearningEvidence>().Where(e => e.UserId == user && e.SkillId == skillId)
             .OrderBy(e => e.ObservedAt).ThenBy(e => e.LessonId).ToListAsync(token);
-        return stored.Concat(db.Set<LearningEvidence>().Local.Where(e => e.UserId == user && e.SkillId == skillId &&
+        var combined = stored.Concat(db.Set<LearningEvidence>().Local.Where(e => e.UserId == user && e.SkillId == skillId &&
             db.Entry(e).State == EntityState.Added)).ToArray();
+        if (combined.Length > stored.Count && DiagnosticJournal.Active?.Owner == user.Value)
+            journal?.Write("knowledge", "mastery_proposed", new(Kind: "LearnerSkillState.Evaluate"), entity: skillId,
+                detail: () => new
+                {
+                    previous = LearnerSkillState.Evaluate(stored).Mastery.ToString(),
+                    proposed = LearnerSkillState.Evaluate(combined).Mastery.ToString(),
+                    evidence = combined.Skip(stored.Count).Select(item => item.LessonId)
+                });
+        return combined;
     }
 
     public void Add(Skill skill) => db.Set<Skill>().Add(skill);

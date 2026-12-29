@@ -150,6 +150,13 @@ public sealed partial class PostgresTesterModeTests
         using var json = JsonDocument.Parse(export.Bytes!);
         var turn = Assert.Single(json.RootElement.GetProperty("transcript").EnumerateArray());
         Assert.Equal(lessonId, turn.GetProperty("lessonId").GetGuid());
+        var trace = turn.GetProperty("decisionTrace").EnumerateArray().Select(item => item.GetProperty("code").GetString()).ToArray();
+        Assert.Contains("provider_proposal", trace);
+        Assert.Contains("state_change_committed", trace);
+        var mastery = Assert.Single(json.RootElement.GetProperty("snapshot").GetProperty("knowledge")
+            .GetProperty("evidence").EnumerateArray()).GetProperty("reconstructedMastery");
+        Assert.Equal("derived_from_current_evidence", mastery.GetProperty("status").GetString());
+        Assert.Equal(LearnerSkillState.Evaluate([]).Mastery.ToString(), mastery.GetProperty("previous").GetString(), ignoreCase: true);
         Assert.Equal("/answer A response used only for this test.", turn.GetProperty("message").GetString());
         Assert.Equal("assessed", turn.GetProperty("assessment").GetString());
         Assert.Equal("NextMaterialUnavailable", turn.GetProperty("proposedAction").GetString());

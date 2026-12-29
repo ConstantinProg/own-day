@@ -34,7 +34,7 @@ internal static class DiagnosticStateChanges
         [typeof(LearningContext)] = ("learning", [nameof(LearningContext.ProgramId), nameof(LearningContext.Practice)]),
         [typeof(Lesson)] = ("learning", [nameof(Lesson.Status), nameof(Lesson.Topic), nameof(Lesson.Theory),
             nameof(Lesson.Question), nameof(Lesson.Answer), nameof(Lesson.Feedback), nameof(Lesson.ProgramId),
-            nameof(Lesson.SkillId),
+            nameof(Lesson.SkillId), nameof(Lesson.Teaching),
             nameof(Lesson.RouteVersion), nameof(Lesson.TopicCode), nameof(Lesson.AssessmentStatus),
             nameof(Lesson.IsCorrect), nameof(Lesson.AiIsCorrect), nameof(Lesson.DeterministicIsCorrect),
             nameof(Lesson.Assistance),
@@ -103,7 +103,7 @@ internal static class DiagnosticStateChanges
         DialogueClarification or DialogueConfirmation or ConsultationDraft or DiagnosticPromptTarget or
         LearningPractice or EnglishDiagnostic or SubjectDiagnostic or CurriculumPath or IReadOnlyList<CurriculumTopic> or
         ChoiceExerciseState or LessonRubricEvaluation or RubricEvidence or ChoiceEvidence or AssessmentReviewHistory or LearningSessionSummary or
-        LearningContent or LessonProvenance =>
+        LearningContent or LessonProvenance or LessonTeaching =>
             text.Json(JsonSerializer.Serialize(value, JsonSerializerOptions.Web)),
         _ => null
     };

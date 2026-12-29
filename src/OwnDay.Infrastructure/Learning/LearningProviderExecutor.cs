@@ -67,7 +67,8 @@ public sealed record LearningProviderExecution(string? Result = null, LessonProv
     bool Unknown = false, bool OwnershipLost = false);
 
 public sealed class LearningProviderExecutor(IServiceScopeFactory scopes, IOptions<LearningRequestProcessingOptions> options,
-    LearningProviderCallGate gate, ILogger<LearningProviderExecutor> logger, DiagnosticJournal? journal = null)
+    LearningProviderCallGate gate, ILogger<LearningProviderExecutor> logger, DiagnosticJournal? journal = null,
+    DiagnosticText? diagnosticText = null)
 {
     public async Task<LearningProviderExecution> ExecuteAsync(LearningRequestLease lease, LearningProviderStep step, CancellationToken token)
     {
@@ -99,7 +100,10 @@ public sealed class LearningProviderExecutor(IServiceScopeFactory scopes, IOptio
                 ? context with { Invocation = attemptId, Step = step.Ordinal, Purpose = step.Kind,
                     PromptVersion = step.Version, Attempt = admission.Number } : null);
             journal?.Write("llm", "provider_attempt_admitted", new(Kind: step.Kind, Step: step.Ordinal,
-                PromptVersion: step.Version), entity: attemptId);
+                PromptVersion: step.Version), entity: attemptId, detail: () => new
+                {
+                    step.Version, input = diagnosticText?.Json(step.Input)
+                });
             var physical = InvokePhysicalAsync(attemptId, step, deadline, timeout);
             LearningProviderExecution result;
             try { result = await physical.WaitAsync(invocationToken); }
@@ -154,6 +158,11 @@ public sealed class LearningProviderExecutor(IServiceScopeFactory scopes, IOptio
             if (usage.LedgerAttemptId is null) throw new LessonProviderException(LessonProviderFailure.BudgetLimit);
             var result = await InvokeAsync(scope.ServiceProvider, step, deadline.Token);
             deadline.Token.ThrowIfCancellationRequested();
+            journal?.Write("llm", "provider_proposal", new(Kind: step.Kind, Step: step.Ordinal,
+                PromptVersion: step.Version), entity: attemptId, detail: () => new
+                {
+                    step.Version, result = diagnosticText?.Json(result)
+                });
             outcome = "succeeded";
             return new(Result: result);
         }
