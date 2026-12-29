@@ -508,6 +508,7 @@ public sealed partial class PostgresLearningProviderTests : IAsyncLifetime
         public Func<LessonRequest, LessonMaterial>? Generate { get; init; }
         public Func<LessonSnapshot, string, LessonAssessment>? Assessment { get; init; }
         public Func<ChoiceInterpretationInput, ChoiceInterpretation>? Interpretation { get; init; }
+        public System.Collections.Concurrent.ConcurrentQueue<(LessonSnapshot Lesson, string Request)> Explanations { get; } = new();
         public LessonExplanation Explanation { get; init; } = new("Explanation");
         public System.Collections.Concurrent.ConcurrentQueue<LearningIntentInput> IntentInputs { get; } = new();
         public System.Collections.Concurrent.ConcurrentQueue<string> AssessedAnswers { get; } = new();
@@ -583,6 +584,7 @@ public sealed partial class PostgresLearningProviderTests : IAsyncLifetime
         public async Task<LessonExplanation> ExplainAsync(LessonSnapshot lesson, string request, LessonInteractionKind kind, CancellationToken token)
         {
             probe.ExplanationKinds.Enqueue(kind);
+            probe.Explanations.Enqueue((lesson, request));
             await BlockAsync("explain", token);
             if (probe.MarketResponse is not { } market) return probe.Explanation;
             using var reader = new MoexLessonSourceReader(new HttpClient(new MarketHandler(market)), new Clock());

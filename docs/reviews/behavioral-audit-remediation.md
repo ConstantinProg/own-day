@@ -110,3 +110,19 @@ then Learning filter passed 473 unit, 1 external skip. ExerciseRubricTests cover
 recovery, new error, repeated difficulty, duplicate and reversed input. BR-07
 recommendations remain hypotheses. Existing AdaptiveTeaching reads the derived
 RepeatedDifficulty flag. Old payloads default to historical counts.
+
+db54721 review verified strict later timestamps, historical totals, legacy fallback and deduplication.
+
+## M05 - Completed
+
+BD-06/07/08. PracticeExplanationAcrossRestart observed the generic request,
+and both final-assessment variants saw a null profile. Added scoped generation,
+selection by owned evidence or shared link, practice-aware EF signals, and common
+explanation preferences. Two non-solution pairs, up to 300 + 700 characters per
+pair plus ellipses, come from the same lesson. Completed concept replies do not
+alter credit. No new provider step. New context changes the input fingerprint.
+Unchanged fingerprints replay as before. Changed pending inputs fail closed via
+StaleLearningPreparationException. Drain pending work before upgrade.
+Release filters on choice, review flow, dialogue, personalization, final application,
+session and service tests passed 107 unit and 8 PostgreSQL. LearningProviderSessionTests
+then passed 6 including completed lesson history. Semantic usefulness is external.

@@ -22,6 +22,20 @@ public sealed record LessonSnapshot(Guid Id, UserId UserId, string Topic, string
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ChoiceResponseContext? ChoiceResponse = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TeachingAction? AnswerHelp = null)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ExplanationTurn[]? RecentExplanations { get; init; }
+
+    public static LessonSnapshot ForExplanation(Lesson lesson)
+    {
+        var recent = lesson.Interactions.Where(item => item.Kind != LessonInteractionKind.FullAnswer)
+            .OrderBy(item => item.Id).TakeLast(2)
+            .Select(item => new ExplanationTurn(Excerpt(item.Request, 300), Excerpt(item.Explanation, 700))).ToArray();
+        return From(lesson) with { RecentExplanations = recent.Length == 0 ? null : recent };
+    }
+
+    private static string Excerpt(string text, int limit) => text.Length <= limit ? text
+        : text[..(char.IsHighSurrogate(text[limit - 1]) ? limit - 1 : limit)] + "…";
+
     public static LessonSnapshot From(Lesson lesson) => new(lesson.Id, lesson.UserId, lesson.Topic,
         lesson.Theory, lesson.Question, lesson.Status, lesson.Teaching, lesson.Transfer, lesson.Content, lesson.RubricEvaluation);
 
@@ -51,6 +65,7 @@ public sealed record ChoiceResponseContext(ChoiceFormat Format, IReadOnlyList<Ch
         new(choice.Exercise.Format, choice.Exercise.Options, choice.Attempts.LastOrDefault());
 }
 
+public sealed record ExplanationTurn(string Request, string Explanation);
 public sealed record AssessmentReviewContext(string Argument, string Stage);
 
 public sealed record LessonAssessmentInput(LessonSnapshot Lesson, string Answer);

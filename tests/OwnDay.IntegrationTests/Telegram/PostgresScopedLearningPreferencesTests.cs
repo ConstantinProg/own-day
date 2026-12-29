@@ -10,6 +10,36 @@ namespace OwnDay.IntegrationTests.Telegram;
 public sealed partial class PostgresLearningProviderTests
 {
     [Fact]
+    public async Task Post_PracticeExplanationAcrossRestart_RetainsIntentAndSubject()
+    {
+        var program = LearningProgram.Create(_user, "Read typed APIs", "Beginner", null, "TypeScript", [new("unions", "Unions", [])], null);
+        await using (var db = Open())
+        {
+            db.AddRange(program, LearningContext.Create(program));
+            await db.SaveChangesAsync();
+        }
+        var probe = new Probe("") { Intent = OwnDay.Application.Dialogue.LearningIntent.Clarify };
+        using (var host = SwitchHost(probe))
+        using (var client = host.CreateClient())
+        {
+            await SendEnglishAsync(client, 1, "запомни для этой дисциплины depth | detailed types");
+            await SendEnglishAsync(client, 2, "/learn TypeScript");
+            await SendEnglishAsync(client, 3, "объясни подробнее");
+        }
+        using var restarted = SwitchHost(probe);
+        using var resumed = restarted.CreateClient();
+        await SendEnglishAsync(resumed, 4, "почему именно так?");
+        var turns = probe.Explanations.ToArray();
+        Assert.Equal(2, turns.Length);
+        Assert.Equal("объясни подробнее", turns[0].Request);
+        Assert.Equal("detailed", turns[0].Lesson.ExplanationPreferences!.Depth);
+        Assert.Null(turns[0].Lesson.RecentExplanations);
+        Assert.Equal("detailed types", turns[0].Lesson.Teaching!.Preferences.Depth);
+        Assert.Equal("detailed types", turns[1].Lesson.ExplanationPreferences!.Depth);
+        Assert.Equal(probe.Explanation.Explanation, Assert.Single(turns[1].Lesson.RecentExplanations!).Explanation);
+    }
+
+    [Fact]
     public async Task Post_SubjectPreferenceAndOneOffRequest_AreIsolatedAcrossProgramsAndSurviveRestart()
     {
         var typescript = LearningProgram.Create(_user, "Read typed APIs", "Beginner", null, "TypeScript", [new("unions", "Unions", [])], null);

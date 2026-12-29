@@ -10,6 +10,22 @@ namespace OwnDay.UnitTests.Learning;
 public sealed class LearningProviderSessionTests
 {
     [Fact]
+    public void ForExplanation_CompletedLesson_UsesTwoBoundedTurnsWithoutChangingCredit()
+    {
+        var lesson = Lesson.Start(new UserId(12), "Types", "Theory", "Explain the union.");
+        lesson.Complete("Independent work", "OK", true);
+        foreach (var request in new[] { "old", "example", "why" })
+            lesson.AddExplanation(LessonInteractionKind.ConceptExplanation, request, new string('a', 900));
+        var turns = LessonSnapshot.ForExplanation(lesson).RecentExplanations!;
+        Assert.Equal(["example", "why"], turns.Select(turn => turn.Request));
+        Assert.All(turns, turn => Assert.InRange(turn.Explanation.Length, 1, 701));
+        Assert.Null(LessonSnapshot.ForAssessment(lesson).RecentExplanations);
+        Assert.Equal(AnswerAssistance.Independent, lesson.Assistance);
+        Assert.True(lesson.IsCorrect);
+        Assert.Throws<InvalidOperationException>(() => lesson.AddExplanation(LessonInteractionKind.FullAnswer, "show", "key"));
+    }
+
+    [Fact]
     public async Task Assess_Prepare_CapturesImmutableOwnedLessonWithoutCallingProvider()
     {
         var lesson = Lesson.Start(new UserId(101), "English", "Read this", "What is requested?");

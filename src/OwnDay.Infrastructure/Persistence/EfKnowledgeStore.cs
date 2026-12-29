@@ -22,8 +22,8 @@ public sealed class EfKnowledgeStore(OwnDayDbContext db) : IKnowledgeStore
     public async Task<IReadOnlyList<PreferenceSignal>> PreferenceSignalsAsync(UserId user, string? discipline, CancellationToken token) =>
         await (from interaction in db.Set<LessonInteraction>() join lesson in db.Set<Lesson>() on interaction.LessonId equals lesson.Id
                where lesson.UserId == user && interaction.Kind != LessonInteractionKind.FullAnswer &&
-                   (discipline == null ? lesson.ProgramId == null : db.Set<LearningProgram>().Any(program =>
-                       program.Id == lesson.ProgramId && program.UserId == user && program.Discipline == discipline))
+                   (discipline == null ? (lesson.ProgramId ?? lesson.PracticeProgramId) == null : db.Set<LearningProgram>().Any(program =>
+                       program.Id == (lesson.ProgramId ?? lesson.PracticeProgramId) && program.UserId == user && program.Discipline == discipline))
                orderby interaction.Id descending
                select new PreferenceSignal(interaction.Id, lesson.Id, interaction.Request)).Take(30).ToArrayAsync(token);
 
@@ -35,7 +35,7 @@ public sealed class EfKnowledgeStore(OwnDayDbContext db) : IKnowledgeStore
                                 equals new { LessonId = lesson.Id, lesson.UserId }
                             where evidence.UserId == user && lesson.Teaching != null &&
                                 (discipline == null || db.Set<LearningProgram>().Any(program => program.UserId == user &&
-                                    program.Id == lesson.ProgramId && program.Discipline == discipline)) &&
+                                    program.Id == (lesson.ProgramId ?? lesson.PracticeProgramId) && program.Discipline == discipline)) &&
                                 (evidence.ReassessmentCredit != null || evidence.AssessmentStatus != AnswerAssessmentStatus.Inconclusive)
                             orderby evidence.ObservedAt descending, evidence.LessonId
                             select new { evidence.LessonId, lesson.Teaching, evidence.AssessedCorrect, evidence.AssessmentStatus, evidence.ReassessmentCredit })

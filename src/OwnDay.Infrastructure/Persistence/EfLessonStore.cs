@@ -26,7 +26,21 @@ public sealed class EfLessonStore(OwnDayDbContext db) : ILessonStore
          where evidence.UserId == user && lesson.Status == LessonStatus.Completed && lesson.GoalAssessmentRouteVersion == null &&
              (lesson.ProgramId ?? lesson.PracticeProgramId) == programId
          orderby evidence.ObservedAt descending, lesson.Id descending
-         select lesson).FirstOrDefaultAsync(token);
+         select lesson).Include(item => item.Interactions.OrderByDescending(turn => turn.Id).Take(3)).FirstOrDefaultAsync(token);
+
+    public async Task<Guid?> SkillProgramAsync(UserId user, Guid skillId, LearningProgram selected, CancellationToken token)
+    {
+        if (await db.Set<ProgramSkillLink>().AnyAsync(link => link.UserId == user && link.SkillId == skillId &&
+            link.ProgramId == selected.Id && link.ProgressVersion == selected.CurrentRoute.ProgressRootVersion, token))
+            return selected.Id;
+
+        return await (from evidence in db.Set<LearningEvidence>()
+                      join lesson in db.Set<Lesson>() on evidence.LessonId equals lesson.Id
+                      where evidence.UserId == user && lesson.UserId == user && evidence.SkillId == skillId && !lesson.IsReview
+                      let programId = lesson.ProgramId ?? lesson.PracticeProgramId
+                      orderby programId == selected.Id descending, evidence.ObservedAt descending, lesson.Id
+                      select programId).FirstOrDefaultAsync(token);
+    }
 
     public Task<string?> FindPreviousChoiceQuestionAsync(UserId user, Guid? programId, string topic, CancellationToken token) =>
         (from evidence in db.Set<LearningEvidence>()

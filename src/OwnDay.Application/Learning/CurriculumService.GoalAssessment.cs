@@ -20,7 +20,9 @@ public sealed partial class CurriculumService
         var topic = MarketLearningContent.InRussian(program.Goal) ? "Итоговая проверка" : "Final assessment";
         try
         {
-            var request = new LessonRequest(topic, LessonProgramContext.From(program) with { GoalCriterion = program.GoalCriterion })
+            var profile = await knowledge.PersonalizationAsync(program.UserId, token, program.Discipline);
+            var request = new LessonRequest(topic, LessonProgramContext.From(program) with { GoalCriterion = program.GoalCriterion },
+                Personalization: profile.ForGeneration())
             {
                 GoalAssessmentTopics = route.Topics.Select(item => item.Title).ToArray(),
                 PracticeEvidenceKind = ExerciseEvidenceKind.Application,

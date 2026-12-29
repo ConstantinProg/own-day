@@ -291,13 +291,13 @@ public sealed partial class LearningService
         if (!lesson.CanOfferMoreHelp) kind = LessonInteractionKind.ConceptExplanation;
         try
         {
-            var snapshot = LessonSnapshot.From(lesson);
+            var snapshot = await ExplanationSnapshotAsync(lesson, request, token);
             snapshot = kind == LessonInteractionKind.ConceptExplanation
                 ? snapshot with { Question = "", Content = null, RubricEvaluation = null }
                 : snapshot with { ChoiceResponse = ChoiceResponseContext.From(choice) };
             var explanation = await teacher.ExplainAsync(snapshot, request, kind, token);
             token.ThrowIfCancellationRequested();
-            lesson.AddExplanation(kind, request, explanation.Explanation, provenance: explanation.Provenance);
+            lesson.AddExplanation(kind, request, explanation.Explanation, snapshot.ExplanationPreferences, explanation.Provenance);
             return new LearningResult.ChoiceReply(explanation.Explanation, ChoicePrompt.From(lesson))
             {
                 Provenance = explanation.Provenance

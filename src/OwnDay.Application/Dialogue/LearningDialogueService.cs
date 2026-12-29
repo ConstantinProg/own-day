@@ -597,7 +597,7 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
             return Reply(context, DialogueReplyKind.GoalDeferred);
         }
         var actualArguments = turn.Command is null && action is DialogueOperationKind.Pause or DialogueOperationKind.Resume or
-            DialogueOperationKind.Finish or DialogueOperationKind.Next or DialogueOperationKind.Progress or DialogueOperationKind.Explain ? "" : arguments;
+            DialogueOperationKind.Finish or DialogueOperationKind.Next or DialogueOperationKind.Progress ? "" : arguments;
         return new(context, action, actualArguments)
         {
             StartGoalAssessment = action == DialogueOperationKind.Next && (turn.Command == DialogueOperationKind.Next ||

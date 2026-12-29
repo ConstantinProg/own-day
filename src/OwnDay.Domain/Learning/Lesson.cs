@@ -341,7 +341,8 @@ public sealed partial class Lesson
     public void AddExplanation(LessonInteractionKind kind, string request, string explanation, LearningPreferenceValues? preferences = null,
         LessonProvenance? provenance = null)
     {
-        if (Status != LessonStatus.AwaitingAnswer && (Status != LessonStatus.Paused || kind != LessonInteractionKind.ConceptExplanation) ||
+        if (Status != LessonStatus.AwaitingAnswer &&
+            (Status is not (LessonStatus.Paused or LessonStatus.Completed) || kind != LessonInteractionKind.ConceptExplanation) ||
             ExercisePending && kind == LessonInteractionKind.FullAnswer)
             throw new InvalidOperationException("This explanation is unavailable at the current lesson stage.");
         if (!Enum.IsDefined(kind)) throw new ArgumentOutOfRangeException(nameof(kind));
@@ -352,6 +353,11 @@ public sealed partial class Lesson
         Validate(request, 1000);
         Validate(explanation, 2500);
         provenance?.Validate();
+        if (Status == LessonStatus.Completed)
+        {
+            _interactions.Add(new LessonInteraction(Id, kind, request, explanation, preferences, provenance));
+            return;
+        }
         var choice = !ExercisePending && kind != LessonInteractionKind.FullAnswer && Choice is { } state
             ? state with
             {

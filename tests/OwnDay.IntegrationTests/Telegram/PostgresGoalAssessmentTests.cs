@@ -135,6 +135,7 @@ public sealed partial class PostgresLearningProviderTests
             var program = LearningProgram.Create(_user, goal, "Начинаю", null, "Рынки",
                 [new("roles", "Роли", []), new("orders", "Заявки", ["roles"])], null, criterion);
             seed.AddRange(program, LearningContext.Create(program));
+            seed.Add(LearningPreference.Create(_user, LearningPreferenceKind.Depth, "brief", _now, program.Discipline));
             programId = program.Id;
             foreach (var topic in program.CurrentRoute.Topics)
             {
@@ -153,6 +154,7 @@ public sealed partial class PostgresLearningProviderTests
             Generate = request =>
             {
                 Assert.Equal(criterion, request.Program!.GoalCriterion);
+                Assert.Equal("brief", request.Personalization?.ExplicitPreferences.Depth);
                 Assert.NotNull(request.GoalAssessmentTopics);
                 Assert.Equal(["Роли", "Заявки"], request.GoalAssessmentTopics);
                 Assert.Equal(ExerciseEvidenceKind.Application, request.PracticeEvidenceKind);

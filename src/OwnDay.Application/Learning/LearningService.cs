@@ -5,6 +5,8 @@ namespace OwnDay.Application.Learning;
 
 public interface ILessonStore
 {
+    Task<Guid?> SkillProgramAsync(UserId user, Guid skillId, LearningProgram selected, CancellationToken token) =>
+        Task.FromResult<Guid?>(null);
     Task<Lesson?> FindActiveAsync(UserId user, CancellationToken token);
     Task<Lesson?> FindLatestAssessedAsync(UserId user, Guid? programId, CancellationToken token);
     Task<string?> FindPreviousChoiceQuestionAsync(UserId user, Guid? programId, string topic, CancellationToken token) =>
@@ -231,7 +233,7 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
         try
         {
             var program = curriculum is null ? null : await curriculum.FindAsync(user, token);
-            var personalization = await knowledge.PersonalizationAsync(user, token);
+            var personalization = await knowledge.PersonalizationAsync(user, token, program?.Discipline);
             var previousChoice = await store.FindPreviousChoiceQuestionAsync(user, program?.Id, topic, token);
             var request = new LessonRequest(topic, Program: program is null ? null : LessonProgramContext.From(program),
                 Personalization: personalization.ForGeneration())
@@ -435,6 +437,12 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
         try
         {
             var program = curriculum is null ? null : await curriculum.FindAsync(user, token);
+            if (program is not null)
+            {
+                var owner = await store.SkillProgramAsync(user, skillId, program, token);
+                if (owner != program.Id)
+                    program = owner is { } id ? await curriculum!.FindAsync(user, id, token) : null;
+            }
             TeachingContext? teaching = null;
             if (kind == SkillLessonKind.Practice)
             {
@@ -442,7 +450,7 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
                     status.State, []);
             }
             var strategy = teaching is null ? PedagogicalStrategy.Review : AdaptiveTeaching.StrategyFor(teaching.Action);
-            var personalization = await knowledge.PersonalizationAsync(user, token);
+            var personalization = await knowledge.PersonalizationAsync(user, token, program?.Discipline);
             var needsOpenCheck = replacesRevealedChoice || AdaptiveTeaching.NeedsOpenCheck(status.Evidence.LastOrDefault());
             var recent = await store.RecentQuestionsAsync(user, skill.Id, token);
             if (replacesRevealedChoice) recent = [active!.Question, .. recent];
@@ -514,7 +522,11 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
         ExplainAsync(user, "Покажи полное решение текущего упражнения.", LessonInteractionKind.FullAnswer, token);
 
     public Task<LearningResult> ExplainAsync(UserId user, CancellationToken token) =>
-        ExplainAsync(user, "Explain the current material differently.", LessonInteractionKind.AlternativeExplanation, token);
+        ExplainAsync(user, "", token);
+
+    public Task<LearningResult> ExplainAsync(UserId user, string request, CancellationToken token) =>
+        ExplainAsync(user, string.IsNullOrWhiteSpace(request) ? "Explain the current material differently." : request,
+            LessonInteractionKind.AlternativeExplanation, token);
 
     public async Task<LearningResult> ExplainContextAsync(UserId user, string request, CancellationToken token)
     {
@@ -528,18 +540,37 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
         if (lesson is not { Status: LessonStatus.Paused or LessonStatus.Completed }) return new LearningResult.NoActiveLesson();
         try
         {
-            var result = await teacher.ExplainAsync(Requests.LessonSnapshot.From(lesson) with
+            var snapshot = await ExplanationSnapshotAsync(lesson, request, token);
+            var result = await teacher.ExplainAsync(snapshot with
                 { Question = "", Content = null, RubricEvaluation = null }, request, LessonInteractionKind.ConceptExplanation, token);
             token.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(result.Explanation) || result.Explanation.Length > 2500) return new LearningResult.ProviderUnavailable();
-            if (lesson.Status == LessonStatus.Paused)
-                lesson.AddExplanation(LessonInteractionKind.ConceptExplanation, request, result.Explanation, provenance: result.Provenance);
+            lesson.AddExplanation(LessonInteractionKind.ConceptExplanation, request, result.Explanation,
+                snapshot.ExplanationPreferences, result.Provenance);
             return new LearningResult.ConceptReply(result.Explanation, result.Provenance);
         }
         catch (Exception exception) when (exception is LessonProviderException or ArgumentException)
         {
             return new LearningResult.ProviderUnavailable();
         }
+    }
+
+    private async Task<Requests.LessonSnapshot> ExplanationSnapshotAsync(Lesson lesson, string request, CancellationToken token)
+    {
+        var snapshot = Requests.LessonSnapshot.ForExplanation(lesson);
+        if (curriculum is null) return snapshot;
+        var program = (lesson.ProgramId ?? lesson.PracticeProgramId) is { } id
+            ? await curriculum.FindAsync(lesson.UserId, id, token) : null;
+        var profile = await knowledge.PersonalizationAsync(lesson.UserId, token, program?.Discipline);
+        var effective = profile.EffectivePreferences();
+        var preferences = (ExplanationPreference.Parse(request)?.ForExplanation() ?? effective).WithFallback(effective);
+        return snapshot with
+        {
+            ExplanationPreferences = !preferences.IsEmpty() || lesson.Teaching?.Preferences.IsEmpty() == false ? preferences : null,
+            FactCheckDiscipline = program is not null &&
+                MarketLearningContent.Identify(request, lesson.Topic + " " + program.Discipline) != MarketFactRequest.None
+                ? program.Discipline : null
+        };
     }
 
     private async Task<LearningResult> ExplainAsync(UserId user, string request, LessonInteractionKind kind, CancellationToken token)
@@ -564,24 +595,11 @@ public sealed partial class LearningService(ILessonStore store, ILessonTeacher t
         }
         try
         {
-            LearningPreferenceValues? preferences = null;
-            string? factDiscipline = null;
-            if (curriculum is not null)
-            {
-                var program = lesson.ProgramId is { } id ? await curriculum.FindAsync(user, id, token) : null;
-                var profile = await knowledge.PersonalizationAsync(user, token, program?.Discipline);
-                var effective = profile.EffectivePreferences();
-                preferences = (ExplanationPreference.Parse(request)?.ForExplanation() ?? effective).WithFallback(effective);
-                if (program is not null && MarketLearningContent.Identify(request, lesson.Topic + " " + program.Discipline) != MarketFactRequest.None)
-                    factDiscipline = program.Discipline;
-            }
-            var preferenceSnapshot = preferences is { } values && (!values.IsEmpty() || lesson.Teaching?.Preferences.IsEmpty() == false)
-                ? values : null;
-            var snapshot = Requests.LessonSnapshot.From(lesson) with
-                { ExplanationPreferences = preferenceSnapshot, FactCheckDiscipline = factDiscipline };
+            var snapshot = await ExplanationSnapshotAsync(lesson, request, token);
+            var preferenceSnapshot = snapshot.ExplanationPreferences;
             var conceptOnly = lesson.ExercisePending || kind == LessonInteractionKind.ConceptExplanation;
             if (conceptOnly) snapshot = snapshot with { Question = "", Content = null, RubricEvaluation = null };
-            var result = !conceptOnly && preferenceSnapshot is null && factDiscipline is null
+            var result = !conceptOnly && preferenceSnapshot is null && snapshot.FactCheckDiscipline is null && snapshot.RecentExplanations is null
                 ? await teacher.ExplainAsync(lesson, request, kind, token)
                 : await teacher.ExplainAsync(snapshot, request, kind, token);
             token.ThrowIfCancellationRequested();
