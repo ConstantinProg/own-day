@@ -148,6 +148,12 @@ public sealed partial class PostgresTesterModeTests
 
         var export = await services.GetRequiredService<DiagnosticExportReader>().BuildAsync(Job(DiagnosticExportMode.Last), default);
         using var json = JsonDocument.Parse(export.Bytes!);
+        var turn = Assert.Single(json.RootElement.GetProperty("transcript").EnumerateArray());
+        Assert.Equal(lessonId, turn.GetProperty("lessonId").GetGuid());
+        Assert.Equal("/answer A response used only for this test.", turn.GetProperty("message").GetString());
+        Assert.Equal("assessed", turn.GetProperty("assessment").GetString());
+        Assert.Equal("NextMaterialUnavailable", turn.GetProperty("proposedAction").GetString());
+        Assert.NotEmpty(turn.GetProperty("replies").EnumerateArray());
         var decision = Assert.Single(json.RootElement.GetProperty("timeline").EnumerateArray(),
             row => row.GetProperty("code").GetString() == "answer_followup_proposed");
         var detail = decision.GetProperty("data").GetProperty("detail");
