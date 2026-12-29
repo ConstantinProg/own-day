@@ -68,6 +68,7 @@ public sealed partial class DiagnosticText
         .Replace("-", "", StringComparison.Ordinal).ToLowerInvariant() is
         "password" or "passwd" or "apikey" or "authorization" or "accesstoken" or "bottoken" or "webhooksecret" or
         "secret" or "connectionstring" or "signingkey" or "privatekey" or "callbackdata" or "testeraccesscode" or
+        "reasoning" or "analysis" or "thinking" or
         "chainofthought" or "hiddenreasoning" or "reasoningsummary" or "reasoningcontent";
 
     internal JsonElement? Json(string? value)

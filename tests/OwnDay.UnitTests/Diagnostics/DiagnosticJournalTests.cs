@@ -58,6 +58,14 @@ public sealed class DiagnosticJournalTests
     }
 
     [Fact]
+    public void Filter_NestedReasoning_ExcludesProviderPayload()
+    {
+        var text = new DiagnosticText(Options.Create(new TelegramOptions()), Options.Create(new OpenAIInboxAnalysisOptions()));
+        Assert.Null(text.Filter("""{"result":{"reasoning":"private"}}"""));
+        Assert.Null(text.Filter("""{"analysis":"private"}"""));
+    }
+
+    [Fact]
     public void Write_TesterMode_PreservesAllowedTextAndExcludesCredentialsAndCallbackTokens()
     {
         using var services = new ServiceCollection().BuildServiceProvider();
