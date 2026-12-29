@@ -30,6 +30,13 @@ public sealed class EfLessonStore(OwnDayDbContext db) : ILessonStore
 
     public async Task<Guid?> SkillProgramAsync(UserId user, Guid skillId, LearningProgram selected, CancellationToken token)
     {
+        // An answer and its follow-up can be prepared before the transaction flushes evidence.
+        var pending = db.Set<LearningEvidence>().Local.FirstOrDefault(item =>
+            item.UserId == user && item.SkillId == skillId && db.Entry(item).State == EntityState.Added);
+        if (pending is not null && db.Set<Lesson>().Local.FirstOrDefault(item =>
+            item.UserId == user && item.Id == pending.LessonId) is { } source)
+            return source.ProgramId ?? source.PracticeProgramId;
+
         if (await db.Set<ProgramSkillLink>().AnyAsync(link => link.UserId == user && link.SkillId == skillId &&
             link.ProgramId == selected.Id && link.ProgressVersion == selected.CurrentRoute.ProgressRootVersion, token))
             return selected.Id;
@@ -38,7 +45,7 @@ public sealed class EfLessonStore(OwnDayDbContext db) : ILessonStore
                       join lesson in db.Set<Lesson>() on evidence.LessonId equals lesson.Id
                       where evidence.UserId == user && lesson.UserId == user && evidence.SkillId == skillId && !lesson.IsReview
                       let programId = lesson.ProgramId ?? lesson.PracticeProgramId
-                      orderby programId == selected.Id descending, evidence.ObservedAt descending, lesson.Id
+                      orderby programId != null && programId == selected.Id descending, evidence.ObservedAt descending, lesson.Id
                       select programId).FirstOrDefaultAsync(token);
     }
 

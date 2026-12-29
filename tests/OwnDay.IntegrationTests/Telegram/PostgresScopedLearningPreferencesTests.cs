@@ -10,6 +10,24 @@ namespace OwnDay.IntegrationTests.Telegram;
 public sealed partial class PostgresLearningProviderTests
 {
     [Fact]
+    public async Task SkillProgram_UncommittedPracticeAnswer_UsesSourceInsteadOfSelectedDiscipline()
+    {
+        await using var db = Open();
+        var source = LearningProgram.Create(_user, "Read typed APIs", "Beginner", null, "TypeScript", [new("types", "Types", [])], null);
+        var selected = LearningProgram.Create(_user, "Markets", "Beginner", null, "Finance", [new("orders", "Orders", [])], null);
+        var skill = Skill.Create(_user, "Types");
+        var lesson = Lesson.Start(_user, "Types", "Theory", "Give an example.");
+        lesson.LinkPracticeToProgram(source);
+        lesson.LinkToSkill(skill);
+        lesson.Complete("Answer", "Feedback", true);
+        db.AddRange(source, selected, skill, lesson, LearningEvidence.FromAnswer(lesson, _now, "fixture"));
+        var store = new OwnDay.Infrastructure.Persistence.EfLessonStore(db);
+        Assert.Equal(source.Id, await store.SkillProgramAsync(_user, skill.Id, selected, default));
+        await db.SaveChangesAsync();
+        Assert.Equal(source.Id, await store.SkillProgramAsync(_user, skill.Id, selected, default));
+    }
+
+    [Fact]
     public async Task Post_PracticeExplanationAcrossRestart_RetainsIntentAndSubject()
     {
         var program = LearningProgram.Create(_user, "Read typed APIs", "Beginner", null, "TypeScript", [new("unions", "Unions", [])], null);

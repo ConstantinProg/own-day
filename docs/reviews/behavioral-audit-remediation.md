@@ -126,3 +126,8 @@ StaleLearningPreparationException. Drain pending work before upgrade.
 Release filters on choice, review flow, dialogue, personalization, final application,
 session and service tests passed 107 unit and 8 PostgreSQL. LearningProviderSessionTests
 then passed 6 including completed lesson history. Semantic usefulness is external.
+
+0831b5e review found missing context when a same-transaction follow-up depends
+on unsaved evidence. Six review and choice tests passed, then the new
+SkillProgram_Uncommitted regression failed. Check tracked owned evidence first.
+Four PostgreSQL cases passed including the new check before and after SaveChanges.
