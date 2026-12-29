@@ -226,6 +226,10 @@ public sealed partial class Lesson
         if (attempt <= 0 || IsReview || !program.CanAssessGoal(completed) || Choice is not null || ExpectedAnswer is not null ||
             Content?.StructuredRubric is not { Version: ExerciseRubric.QuestionScopedVersion, Kind: ExerciseEvidenceKind.Application })
             throw new ArgumentException("Goal assessment requires credited topics and an open application exercise.");
+        var tasks = Content.StructuredRubric.Criteria;
+        if (tasks.Select(task => NormalizedTextAnswerCheck.Normalize(task.Requirement))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Count() != tasks.Length)
+            throw new ArgumentException("Final assessment tasks must be distinct.");
         LinkPracticeToProgram(program);
         GoalAssessmentRouteVersion = program.CurrentRoute.Version;
         GoalAssessmentAttempt = attempt;

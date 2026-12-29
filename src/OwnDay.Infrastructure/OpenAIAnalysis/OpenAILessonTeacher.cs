@@ -145,7 +145,7 @@ public sealed partial class OpenAILessonTeacher(Func<ChatClient> createClient, I
                 teachingReason = diagnosticText?.Filter(request.Teaching?.Reason), evidenceKind = targetKind.ToString()
             });
         var lessonInstructions = request.GoalAssessmentTopics is not null
-            ? "Build one new realistic final case that tests Program.GoalCriterion. Integrate the relevant techniques from GoalAssessmentTopics, using only the supplied route and goal context. State what is given in Theory without teaching or solving the case. Make all scored tasks observable and publish them in Criteria. Use Application and an open response. "
+            ? "Build one new realistic final case that tests every essential part of Program.GoalCriterion. Check that the given facts suffice and each part maps to a distinct observable task. Do not supply the answer or substitute recall for application. Integrate the relevant techniques from GoalAssessmentTopics, using only the supplied route and goal context. State what is given in Theory without teaching or solving the case. Make all scored tasks observable and publish them in Criteria. Use Application and an open response. "
             : request.IsReview
             ? "Check the existing skill in a new application scenario with one fresh retrieval question. Keep Theory to brief context without revealing the answer or reteaching the skill. "
             : "For Foundation, assume no prior subject vocabulary for a new topic. Introduce the concept and each essential term in Theory with an everyday definition before relying on it. " +

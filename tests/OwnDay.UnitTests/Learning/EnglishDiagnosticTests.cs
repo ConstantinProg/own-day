@@ -7,6 +7,17 @@ namespace OwnDay.UnitTests.Learning;
 
 public sealed class EnglishDiagnosticTests
 {
+    [Theory]
+    [InlineData("  I want to read   and write in English! ", true)]
+    [InlineData("I want to read and reply to work emails in English", true)]
+    [InlineData("Хочу читать и отвечать на рабочие письма на английском", true)]
+    [InlineData("I want technical English for C# documentation", false)]
+    [InlineData("English B1 speaking practice", false)]
+    public void IsEnglishGoal_WorkEmailScope_LeavesOtherGoalsToGeneralPlanning(string goal, bool authored)
+    {
+        Assert.Equal(authored, EnglishLearningContent.IsEnglishGoal(goal));
+    }
+
     [Fact]
     public void RecordAnswer_TwoItems_RequiresCurrentItemAndCreatesOneFinalRoute()
     {

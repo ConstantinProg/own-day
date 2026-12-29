@@ -131,3 +131,18 @@ then passed 6 including completed lesson history. Semantic usefulness is externa
 on unsaved evidence. Six review and choice tests passed, then the new
 SkillProgram_Uncommitted regression failed. Check tracked owned evidence first.
 Four PostgreSQL cases passed including the new check before and after SaveChanges.
+
+7efad07 review confirmed owned local evidence and database fallback. No findings.
+
+## M06 - Completed offline
+
+BR-03/04/06. LinkGoalAssessment accepted a duplicated task separated by extra
+spaces. Reject it at new final binding without changing the historical reader.
+Three supported English goal variants missed authored routing. Normalize spaces
+and recognize explicit work email requests. Technical English and B1 speaking
+remain in general planning. No universal CEFR claim. Four red tests then 99 unit
+and 6 hosted passed (EnglishDiagnostic, ExerciseRubric, OpenAILessonTeacherTests,
+ChoiceExerciseTests, GoalThroughFinalApplication and FinalAssessment_ConfirmsGoal).
+G09/G10 held-out labels in evaluation/learning/held-out-behavior.md.
+Application type, task uniqueness and independence are enforceable. A semantically
+narrow case with a plausible rubric may still pass. External verification required.

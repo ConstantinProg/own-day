@@ -7,6 +7,29 @@ namespace OwnDay.UnitTests.Learning;
 
 public sealed class ExerciseRubricTests
 {
+    [Theory]
+    [InlineData("Compute the total.", false)]
+    [InlineData("Compute  the total.", false)]
+    [InlineData("Explain your method.", true)]
+    public void LinkGoalAssessment_ApplicationTasks_RequiresDistinctPublishedWork(string second, bool valid)
+    {
+        var user = new UserId(5);
+        var program = LearningProgram.Create(user, "Apply addition", "Basic", null, "Math",
+            [new("sum", "Sums", [])], null, "Compute and explain a total");
+        var rubric = new ExerciseRubric(ExerciseRubric.QuestionScopedVersion, ExerciseEvidenceKind.Application,
+            [new("sum", "Compute the total."), new("method", second)]);
+        Lesson Create()
+        {
+            var content = new LearningContent("sum", "rubric-v2", LearningContentKind.StructuredExercise,
+                "Sums", "Add", "Check the tasks", rubric);
+            var lesson = Lesson.Start(user, "Final", "Two items cost 3 and 5.", rubric.QuestionText(), content: content);
+            lesson.LinkGoalAssessment(program, new HashSet<string> { "sum" }, 1);
+            return lesson;
+        }
+        if (valid) Assert.Equal(program.CurrentRoute.Version, Create().GoalAssessmentRouteVersion);
+        else Assert.Throws<ArgumentException>(() => Create());
+    }
+
     [Fact]
     public void Start_QuestionContainsAnUnassessedPrefix_RejectsTheExercise()
     {

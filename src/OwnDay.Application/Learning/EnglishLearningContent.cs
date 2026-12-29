@@ -7,10 +7,11 @@ public static class EnglishLearningContent
 {
     public const string Version = "work-email-v1";
     public const string FirstTopicCode = "email_request_reply";
-    public static bool IsEnglishGoal(string goal) => goal.Trim().ToLowerInvariant().TrimEnd('.', '!') is
+    public static bool IsEnglishGoal(string goal) => NormalizedTextAnswerCheck.Normalize(goal).ToLowerInvariant().TrimEnd('.', '!') is
         "хочу читать и писать на английском" or "хочу научиться читать и писать на английском" or
         "хочу читать английские письма" or "хочу читать рабочие письма на английском" or
-        "i want to read and write in english";
+        "хочу читать и отвечать на рабочие письма на английском" or
+        "i want to read and reply to work emails in english" or "i want to read and write in english";
 
     public static CurriculumTopic[] Topics(bool foundation = false) =>
         [new(FirstTopicCode, foundation ? "Короткая просьба и ответ с опорой" : "Просьба в письме и краткий ответ", [])];
