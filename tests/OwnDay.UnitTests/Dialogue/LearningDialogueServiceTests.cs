@@ -327,6 +327,23 @@ public sealed class LearningDialogueServiceTests
         Assert.True(context.MatchesDiagnosticQuestion(program.Id, question));
     }
 
+    [Fact]
+    public async Task Decide_NewBoundAnswerDuringClarification_UsesExplicitReplacementOnly()
+    {
+        var lesson = Lesson.Start(Owner, "English", "Theory", "Write a polite request.");
+        var context = DialogueContext.Create(Owner, lesson, Now);
+        context.OpenClarification(Guid.NewGuid(), [DialogueOperationKind.Answer, DialogueOperationKind.Clarify], Stamp, Now, 1);
+        var service = new LearningDialogueService(new Store { Context = context }, new Resolver(LearningIntent.Answer));
+        var input = new DialogueTurn(Guid.NewGuid(), Owner, null, "Another request", lesson.Id, context.PromptId, Now, Now, SourceOrder: 2);
+        Assert.Null((await service.DecideAsync(input, lesson, null, Stamp, default)).Execute);
+        Assert.NotNull(context.PendingClarification);
+        var replacement = await service.DecideAsync(input with { Command = DialogueOperationKind.Answer, SourceOrder = 3 },
+            lesson, null, Stamp, default);
+        Assert.Equal(DialogueOperationKind.Answer, replacement.Execute);
+        Assert.Equal(input.Text, replacement.Arguments);
+        Assert.Null(context.PendingClarification);
+    }
+
     private sealed record Dataset(string Version, Scenario[] Scenarios);
     private sealed record Scenario(string Id, string Input, string? Question, string? Status, string? Proposal,
         string? Action, string? Pending, int Calls, string[]? Allowed);

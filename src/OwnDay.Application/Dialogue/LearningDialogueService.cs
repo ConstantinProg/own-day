@@ -212,8 +212,7 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
                 bound && (menu.SourceOrder == 0 || turn.IsAfterSourceOrder(menu.SourceOrder))))
             context.Synchronize(lesson, turn.Now, turn.SourceOrder);
         if (context.PendingClarification is { } pending && bound &&
-            (command == DialogueOperationKind.Answer || command is null && Choice(normalized) is null &&
-                normalized.Length > 0 && !normalized.All(char.IsDigit) && !LooksLikeChoiceAnswer(lesson, turn.Text)) &&
+            command == DialogueOperationKind.Answer &&
             (pending.SourceOrder == 0 || turn.IsAfterSourceOrder(pending.SourceOrder)))
             context.Synchronize(lesson, turn.Now);
         if (context.PendingConfirmation is { } confirmation && command is null)

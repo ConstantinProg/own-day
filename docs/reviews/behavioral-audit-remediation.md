@@ -55,3 +55,7 @@ the session boundary alone does not establish intent. No automatic grading.
 DiagnosticHelp guards non-answers. Release filter Dialogue passed 92, hosted
 FirstPauseAfterEnd and SessionEndsAndExpires passed 3 including restart and late answer
 (in a run with one expected M02 failure). Broader linguistic coverage remains external.
+
+208eaac review found unrecognized menu text could be graded or create a nested
+prompt with an unusable original binding. Restrict replacement to explicit /answer
+or an existing recognized choice. Dialogue passed 93 including the new regression.
