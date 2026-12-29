@@ -145,6 +145,11 @@ public sealed partial class PostgresTesterModeTests
             row.GetProperty("code").GetString() == "generation_policy_prepared").GetProperty("data")
             .GetProperty("detail").GetProperty("formatReason").GetString());
         Assert.Contains("No new lesson was created", root.GetRawText());
+
+        using var package = await IncidentAsync(client, services);
+        var replay = package.RootElement.GetProperty("replay");
+        Assert.Contains("unknown_provider_outcome", replay.GetProperty("gaps").EnumerateArray().Select(gap => gap.GetString()));
+        Assert.Throws<InvalidDataException>(() => new RecordedLessonTeacher(package.RootElement, failure.GetProperty("entityId").GetGuid()));
     }
 
     [Fact]
@@ -212,6 +217,43 @@ public sealed partial class PostgresTesterModeTests
         Assert.DoesNotContain("A response used only for this test.", detail.GetRawText());
         await using var saved = Open();
         Assert.Equal(lessonId, Assert.Single(await saved.Set<LearningEvidence>().ToListAsync()).LessonId);
+
+        using var package = await IncidentAsync(client, services);
+        var root = package.RootElement;
+        var replay = root.GetProperty("replay");
+        Assert.Equal("partial", replay.GetProperty("status").GetString());
+        Assert.NotEmpty(replay.GetProperty("committedChangeEventIds").EnumerateArray());
+        var operations = replay.GetProperty("operations").EnumerateArray().ToArray();
+        var assessment = Assert.Single(operations, op => op.GetProperty("resultEventId").ValueKind == JsonValueKind.String);
+        var teacher = new RecordedLessonTeacher(root, assessment.GetProperty("attemptId").GetGuid());
+        var input = teacher.Input<LessonAssessmentInput>();
+        Assert.Equal(lessonId, input.Lesson.Id);
+        var result = await teacher.AssessAsync(input.Lesson, input.Answer, default);
+        Assert.True(result.IsCorrect);
+        Assert.Equal("The claim was correct.", result.Feedback);
+        var restored = Lesson.Start(Tester, input.Lesson.Topic, input.Lesson.Theory, input.Lesson.Question);
+        Assert.Equal(input.Lesson.Status, restored.Status);
+        restored.Complete(input.Answer, result.Feedback, result.IsCorrect);
+        var observed = Assert.Single(root.GetProperty("snapshot").GetProperty("learning").GetProperty("lessons").EnumerateArray());
+        Assert.Equal(observed.GetProperty("isCorrect").GetBoolean(), restored.IsCorrect);
+        Assert.Equal(observed.GetProperty("answer").GetString(), restored.Answer);
+        Assert.Equal(observed.GetProperty("status").GetString(), restored.Status.ToString(), ignoreCase: true);
+        await Assert.ThrowsAsync<InvalidDataException>(() => teacher.AssessAsync(input.Lesson, "changed", default));
+        var continuation = Assert.Single(operations, op => op.GetProperty("failureEventId").ValueKind == JsonValueKind.String);
+        var failed = new RecordedLessonTeacher(root, continuation.GetProperty("attemptId").GetGuid());
+        var error = await Assert.ThrowsAsync<LessonProviderException>(() => failed.GenerateAsync(failed.Input<LessonRequest>(), default));
+        Assert.Equal(LessonProviderFailure.PermanentHttpError, error.Reason);
+    }
+
+    private async Task<JsonDocument> IncidentAsync(HttpClient client, IServiceProvider services)
+    {
+        await PostAsync(client, 502, "/feedback");
+        await using var db = Open();
+        var incident = await db.Set<DiagnosticEvent>().SingleAsync(row => row.Code == DiagnosticIncident.Code);
+        await PostAsync(client, 503, $"/export incident {incident.Id}");
+        var job = await db.Set<DiagnosticExportJob>().SingleAsync();
+        var export = await services.GetRequiredService<DiagnosticExportReader>().BuildAsync(job, default);
+        return JsonDocument.Parse(export.Bytes!);
     }
 
     private sealed class FailingContinuationTeacher : ILessonTeacher

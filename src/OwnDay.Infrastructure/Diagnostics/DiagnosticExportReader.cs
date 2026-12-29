@@ -124,6 +124,7 @@ internal sealed partial class DiagnosticExportReader(OwnDayDbContext db, TesterM
         writer.WriteEndObject();
 
         var transcript = new DiagnosticTranscript();
+        var replay = job.Mode == DiagnosticExportMode.Incident ? new DiagnosticReplay() : null;
         await RowsAsync(writer, transaction, completeness, "timeline", events.OrderBy(row => row.OccurredAt).ThenBy(row => row.Id),
             row =>
             {
@@ -132,6 +133,7 @@ internal sealed partial class DiagnosticExportReader(OwnDayDbContext db, TesterM
                     ? omitted.GetString()! : data.TryGetProperty("detail", out var detail) && detail.ValueKind != JsonValueKind.Null
                         ? "present" : "unknown";
                 transcript.Include(row, data);
+                replay?.Include(row, data);
                 summary.Count(row, detailStatus);
                 return new
                 {
@@ -143,6 +145,8 @@ internal sealed partial class DiagnosticExportReader(OwnDayDbContext db, TesterM
             }, token);
 
         Property(writer, "transcript", transcript.Turns);
+        if (replay is not null)
+            Property(writer, "replay", replay.Manifest(transcript.Turns.FirstOrDefault(turn => turn.RequestId == receipt?.RequestId)));
         await ValueAsync(writer, transaction, completeness, "configuration", async () =>
         {
             var schema = (await db.Database.GetAppliedMigrationsAsync(token)).LastOrDefault();
