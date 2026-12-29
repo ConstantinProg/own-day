@@ -7,10 +7,31 @@ The journal helps investigate a Telegram request across receipt, Learning, dialo
 | `/export` | ZIP containing `diagnostics.json` | Current state and up to 30 days of retained events |
 | `/export recent` | JSON | Current state and the latest 100 events from the preceding 24 hours, returned in ascending UTC time and event ID order |
 | `/export last` | JSON | The latest user request by receipt time, its retained correlated events and current state. An unfinished request is included at its current status. |
+| `/export incident <uuid>` | JSON | Selected feedback marker, linked request, retained events, replay manifest and current owner snapshot |
 
 All modes require globally enabled Tester Mode, an authorized tester and that user's private chat. An export accepts no owner argument. Last mode selects from committed Telegram receipts and Learning requests, excluding diagnostic and Tester Mode commands. An empty request history produces a Telegram message. Only one export can be pending per owner.
 
 The webhook commits Telegram update deduplication and the export job together. The export worker runs independently of the Learning queue. It reads the latest committed data using a read-only PostgreSQL `REPEATABLE READ` transaction. It rechecks tester access when publishing the outbox intent and again at delivery. The outbox sends export documents independently of ordinary replies, with a separate lock that synchronizes document delivery with Tester Mode cleanup. It stores the bounded file in a separate PostgreSQL row and removes its bytes after confirmation, terminal failure, expiry, or tester cleanup. No public URLs or temporary local files are created. Telegram may receive a second copy if its API accepted the first delivery but OwnDay could not save that receipt.
+
+## Following a decision and replaying an attempt
+
+1. Index timeline rows by `id`. Join the selected request to `transcript` and `snapshot.requests`. Turn summaries use the last observed interpretation and assessment. Follow `decisionTrace[].eventId` for repeated preparations and retries. A committed reply is an outbox intent. Telegram API acceptance is recorded separately and gives no read receipt.
+2. Follow `replay.operations[].attemptId` to the corresponding provider attempt. Resolve `inputEventId` and `resultEventId` to `data.detail.input` and `data.detail.result` for the typed Learning provider boundary. Steps use `fields.kind`, `fields.step` and the operation version. For OpenAI, resolve `promptEventId` and `responseEventId` for the actual messages, schema and visible text. Check the model, token limits, prompt version and finish status in `data.fields`. The prompt version follows the provider step version. Use the event build SHA to identify the exact implementation of prompts and policies. A version fallback cannot uniquely identify a local build.
+3. Compare provider proposals with dialogue audit codes, generation strategy, effective preferences, starting level, requested format, assessment and fallback. Use `state_change_committed` and the operation marker to verify persistence. A rollback or unknown outcome cannot confirm a proposal. Evidence includes mastery reconstructed from current evidence in observation order, capped at 128 observations per skill. Reviews can change this reconstruction. Use `mastery_proposed` for an observed calculation when the store read includes newly added evidence.
+4. Use the initial lesson in provider input and the previous values of committed field changes. Compare with current values, request outcome and replies. The manifest lists the atomic Learning completion contract only when its commit was observed. It does not infer a desired teaching decision from the observed result.
+5. For a sanitized incident, construct `RecordedLessonTeacher(package.RootElement, attemptId)` in the integration test project. Read `Input<LessonAssessmentInput>()` or `Input<LessonRequest>()`, then call the corresponding teacher method. The fake checks the typed input and returns the recorded assessment or material, or raises the recorded provider failure. The tests in `PostgresDiagnosticExportTests.cs` exercise lesson completion, failed continuation and refusal to invent a timeout result.
+
+Replay always reports `partial`. The manifest references retained data only. Missing attempts, filtered messages, partial initial state, changed versions and absent external outcomes can prevent reproduction. Only assessment and generation have test adapters. Exact identity generation, clocks, scheduling, external delivery and a complete historical database are outside the package.
+
+## Reporting an incident
+
+Send `/feedback` or `/feedback Wrong exercise after the answer` in the authorized private chat. The reply contains the UUID and the command for retrieving the package. Registration creates no document and triggers no provider call. The update receipt, incident and confirmation intent commit together. Retrying the same Telegram update keeps the original marker.
+
+The marker is a `behavioral_incident` journal event. Its ID is the incident ID. It records UTC registration time, build metadata, filtered comment and the latest Learning request received by then, even when pending. A missing request link remains empty. The command accepts up to 1024 UTF-16 code units after trimming. Longer comments are omitted with `size_limit`. Other comment states are `absent`, `excluded` and `present`.
+
+Only the owner can request the package. Unknown, foreign and expired IDs give the same response. Registration follows normal journal retention and tester erasure. Export takes a new snapshot each time. Later events for the same request may appear, other feedback markers stay out of the selected incident. As in last mode, the snapshot contains **current owner-wide Learning data**, including unrelated programs. Treat the whole file as private. Never commit a personal export as a fixture. Use a sanitized copy offline.
+
+Apply migration `20261229220000_LinkDiagnosticIncident` before using the command. It adds a nullable UUID to the existing export jobs. Drain old export workers before enabling incident jobs because older readers do not understand that selection mode.
 
 ## Capture and retention
 
@@ -20,6 +41,23 @@ Ordinary capture records identifiers, statuses, known decision and failure codes
 
 The buffer is process local and bounded. A separate writer stores batches and backs off after failures. It drops events when the buffer is full or retries are exhausted, and has a limited shutdown drain. Up to 30 days of history are available. Retention removes expired events and diagnostic receipt links in limited batches. The loss counter covers the exported owner on the current process and may be unavailable when its bounded counter is full. Restart or failure before insertion can leave uncounted gaps.
 
+## Diagnosing missing detail
+
+Check `summary.selectedTimeline.detailCounts` and `timeline[].detailStatus`. The top-level event `detail` contains the capture level. Its payload is under `data.detail`.
+
+| Status | Meaning |
+| --- | --- |
+| `present` | A detail object was persisted. Individual fields can still be filtered. |
+| `not_applicable` | The producer supplies metadata only. |
+| `tester_disabled`, `tester_unauthorized` | Global settings or authorization prevented collection at capture time. |
+| `tester_access_revoked` | The writer removed buffered detail after a change of access generation. |
+| `event_size_limit`, `detail_failed` | Oversized or failed detail was omitted. |
+| `unknown` | No reliable reason exists, including legacy nulls. |
+
+For Telegram input, replies and OpenAI messages, `textStatus` distinguishes `present`, `absent` and `excluded` in new detailed records. Other optional null fields can remain ambiguous. Consult section completeness and owner loss counters separately for missing events. A snapshot read can complete despite journal loss.
+
+A PostgreSQL regression captures 128 events before authorization, then drains and exports the batch after authorization. All 128 payloads have null detail. This demonstrates one explanation. An older export with the same count cannot establish the cause by itself. Authorization during export does not recover earlier text.
+
 ## JSON schema version 1
 
 | Section | Contents |
@@ -28,6 +66,8 @@ The buffer is process local and bounded. A separate writer stores batches and ba
 | `summary` | Current Learning request and dialogue counts, request counts for the selected receipt window, statistics for the returned timeline, observed loss and incomplete sections |
 | `snapshot` | Current dialogue and expectations, programs and route versions, lessons, exercises, assessments, interactions, sessions, knowledge evidence, preferences, review schedules, Learning requests, provider attempt metadata and outbox statuses |
 | `timeline` | Stable event ID, owner, UTC time, category, code, severity, operation and correlation IDs, optional request, attempt and entity references, payload schema version, detail level and structured data |
+| `transcript` | One turn per observed request ID with message, intent, lesson, assessment, proposed action, outcome, replies, Telegram acknowledgements, event IDs and decision references |
+| `replay` | Incident-only manifest, version 1, with gaps and links to the same timeline |
 | `configuration` | Explicitly selected versions, environment, limits and flags for Learning, LLM, Telegram and diagnostics |
 | `completeness` | Status per section and a journal availability note. Section values are `complete`, `partial`, `unavailable`, or `notImplemented`. An unavailable section contains `null`. |
 
