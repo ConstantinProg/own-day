@@ -322,7 +322,7 @@ public sealed partial class CurriculumService(ICurriculumStore store, ICurriculu
     private static bool IsDiagnosticUncertainty(string answer) => NormalizeDiagnostic(answer) is
         "очень смутно" or "смутно" or "не уверен" or "не уверена" or "что-то слышал" or "что-то слышала" or
         "кажется, понимаю" or "никогда не сталкивался" or "никогда не сталкивалась" or "знаю, но объяснить не могу" or
-        "не знаю" or "very vaguely" or "not sure" or "i'm not sure" or "i've heard of it" or "i've never encountered it";
+        "не знаю" or "i don't know" or "very vaguely" or "not sure" or "i'm not sure" or "i've heard of it" or "i've never encountered it";
 
     internal static bool WantsFoundations(string answer) => NormalizeDiagnostic(answer) is
         "начнем с основ" or "давай начнем с основ" or "давайте начнем с основ" or "хочу начать с основ" or

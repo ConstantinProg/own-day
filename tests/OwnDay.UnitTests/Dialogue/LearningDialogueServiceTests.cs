@@ -308,12 +308,13 @@ public sealed class LearningDialogueServiceTests
     }
 
     [Theory]
-    [InlineData("не знаю")]
+    [InlineData("не знаю", true)]
+    [InlineData("I don't know", true)]
     [InlineData("объясни задание")]
     [InlineData("explain the task")]
     [InlineData("help")]
     [InlineData("пауза")]
-    public async Task Decide_DiagnosticHelp_DoesNotSubmitEvidence(string text)
+    public async Task Decide_DiagnosticInput_DistinguishesUncertaintyFromHelp(string text, bool selfReport = false)
     {
         const string question = "What is an order?";
         var program = new DialogueProgramSnapshot(Guid.NewGuid(), "Markets", "Finance", 1,
@@ -323,7 +324,7 @@ public sealed class LearningDialogueServiceTests
         var decision = await new LearningDialogueService(new Store { Context = context }, new Resolver(LearningIntent.Answer))
             .DecideAsync(new(Guid.NewGuid(), Owner, null, text, null, context.PromptId, Now, Now, SourceOrder: 2),
                 null, program, Stamp, default);
-        Assert.Null(decision.Execute);
+        Assert.Equal(selfReport ? DialogueOperationKind.CompleteDiagnostic : (DialogueOperationKind?)null, decision.Execute);
         Assert.True(context.MatchesDiagnosticQuestion(program.Id, question));
     }
 

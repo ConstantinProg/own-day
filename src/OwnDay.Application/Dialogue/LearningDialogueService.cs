@@ -498,7 +498,7 @@ public sealed class LearningDialogueService(IDialogueStore store, ILearningInten
             return new(context, null, "", new(DialogueReplyKind.DiagnosticQuestion, [question], english));
         }
         if (!answering) return new(context, null, "", new(DialogueReplyKind.DiagnosticOffer, InEnglish: english));
-        if (bound && !skip && action is null && normalized is not ("помощь" or "help" or "не знаю" or "i don't know" or "объясни задание" or "explain the task") &&
+        if (bound && !skip && action is null && normalized is not ("помощь" or "help" or "объясни задание" or "explain the task") &&
             !turn.Text.TrimEnd().EndsWith('?'))
             return new(context, DialogueOperationKind.CompleteDiagnostic, turn.Text);
         return new(context, null, "", new(DialogueReplyKind.DiagnosticQuestion, [question], english));

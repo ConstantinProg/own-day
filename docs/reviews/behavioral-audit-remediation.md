@@ -59,3 +59,12 @@ FirstPauseAfterEnd and SessionEndsAndExpires passed 3 including restart and late
 208eaac review found unrecognized menu text could be graded or create a nested
 prompt with an unusable original binding. Restrict replacement to explicit /answer
 or an existing recognized choice. Dialogue passed 93 including the new regression.
+
+Baseline rerun Pooling=false on original binaries passed 944 unit and 575 integration
+with 1 and 3 external skips. Default pooled run with first dialogue edits and
+PostgresTestPool passed 575 integration, 3 skipped, 2 dialogue failures, zero 53300.
+0fba950 review clean. Its restart fix passed AmbiguousInputAcrossRestart.
+Second failure showed DiagnosticUncertainty already models self-report without credit.
+Restore that path and recognize English uncertainty. Release DiagnosticInput,
+SubjectDiagnostic, AmbiguousInputAcrossRestart and PostgresTestPoolTests passed 11 unit
+and 12 integration. Both pooled failures covered.
