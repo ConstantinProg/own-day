@@ -1,6 +1,12 @@
 {
   "version": "learning-dialogue-v1",
   "scenarios": [
+    { "id": "en-translation-stop", "input": "stop", "question": "Translate остановись into English.", "pending": "IntentChoice", "allowed": ["Answer", "Pause", "Resume"], "calls": 0 },
+    { "id": "mixed-continue", "input": "continue", "question": "Как по-английски продолжить?", "pending": "IntentChoice", "allowed": ["Answer", "Pause", "Resume"], "calls": 0 },
+    { "id": "ru-yes-ambiguous", "input": "да", "pending": "IntentChoice", "allowed": ["Answer", "Clarify"], "calls": 0 },
+    { "id": "ru-no-ambiguous", "input": "нет", "pending": "IntentChoice", "allowed": ["Answer", "Clarify"], "calls": 0 },
+    { "id": "mixed-question-answer", "input": "Could you send it today?", "question": "Попроси по-английски отправить это сегодня.", "proposal": "Answer", "action": "Answer", "calls": 1 },
+    { "id": "review-grade", "input": "оспорить оценку я указал оба пункта", "action": "AppealAssessment", "calls": 0 },
     { "id": "ru-help", "input": "Объясни условие", "proposal": "Clarify", "action": "Clarify", "calls": 1 },
     { "id": "ru-could", "input": "Почему здесь could?", "proposal": "Clarify", "action": "Clarify", "calls": 1 },
     { "id": "ru-not-understood", "input": "Не понял условие", "proposal": "Clarify", "action": "Clarify", "calls": 1 },

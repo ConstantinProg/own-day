@@ -379,6 +379,8 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
                 {
                     decision.Context.Phase, decision.Context.ExpectedResponse, decision.Context.Revision, decision.Context.PromptId,
                     originalRequestId = decision.Audit?.OriginalRequestId,
+                    lessonProgramId = lesson?.ProgramId ?? lesson?.PracticeProgramId, selectedProgramId = program?.Id,
+                    routeVersion = lesson?.RouteVersion, requestedFormat = decision.ExerciseFormat?.ToString(),
                     consultation = decision.Creation is { } draft ? new
                     {
                         goal = filter?.Filter(draft.Goal), practicalUse = filter?.Filter(draft.PracticalUse),
@@ -634,6 +636,10 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
         session.EnsureComplete();
         var active = db.Set<Lesson>().Local.SingleOrDefault(value => value.UserId == request.UserId &&
             value.Status is LessonStatus.AwaitingAnswer or LessonStatus.Paused);
+        if (decision.ExerciseFormat is { } requested && lesson is not null)
+            diagnostics?.Write("learning", "format_change_proposed", new(Kind: requested.ToString(),
+                Status: active is not null && active.Id != lesson.Id ? "replaced" : "unchanged"), entity: lesson.Id,
+                detail: () => new { previousLessonId = lesson.Id, nextLessonId = active?.Id, lesson.SkillId, lesson.RouteVersion });
         if (operation is not (DialogueOperationKind.Progress or DialogueOperationKind.PreferenceView or DialogueOperationKind.PreferenceSet or DialogueOperationKind.PreferenceReset))
             decision.Context.Synchronize(active, now, turn.SourceOrder);
         return new(decision.Audit?.Code ?? "reply_committed") { Replies = Introduce(introduce, replies, russian == false), DialogueOutcomeJson = audit };
@@ -683,7 +689,7 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
         journal.Write("learning", "answer_followup_proposed", new(Kind: outcome, Status: lesson.Status.ToString()), entity: lesson.Id,
             detail: () => new
             {
-                lesson.ProgramId, lesson.PracticeProgramId, lesson.RouteVersion, lesson.GoalAssessmentRouteVersion,
+                lesson.ProgramId, lesson.PracticeProgramId, lesson.RouteVersion, lesson.GoalAssessmentRouteVersion, lesson.SkillId,
                 nextLessonId = next?.Id, nextProgramId = next?.ProgramId, nextRouteVersion = next?.RouteVersion,
                 nextTheoryPending = next?.ExercisePending,
                 continuation = continuation?.ToString(), fallback = fallback?.ToString(), assessmentResult,

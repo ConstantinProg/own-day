@@ -146,3 +146,14 @@ ChoiceExerciseTests, GoalThroughFinalApplication and FinalAssessment_ConfirmsGoa
 G09/G10 held-out labels in evaluation/learning/held-out-behavior.md.
 Application type, task uniqueness and independence are enforceable. A semantically
 narrow case with a plausible rubric may still pass. External verification required.
+
+afe110b review checked historical compatibility, English scope and reference answers. No findings.
+
+## M07 - Completed offline
+
+GoldenDialogueCases passed with 36 cases. Diagnostic export regression failed
+on missing skillId. Added scope and replacement IDs to proposal metadata, no
+additional learner text. GoldenDialogueCases, AssessedAnswerWithFailedContinuation,
+QuestionAndFormatChange and PostgresTestPoolTests passed 1 unit and 3 hosted.
+See evaluation/learning/behavioral-acceptance.md for repeatable commands and
+external gates. Model policy, paid calls, real Telegram and NVDA remain external.

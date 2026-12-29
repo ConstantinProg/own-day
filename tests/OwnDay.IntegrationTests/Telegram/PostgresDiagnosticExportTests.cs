@@ -148,6 +148,7 @@ public sealed partial class PostgresTesterModeTests
             row => row.GetProperty("code").GetString() == "answer_followup_proposed");
         var detail = decision.GetProperty("data").GetProperty("detail");
         Assert.Equal("NextMaterialUnavailable", detail.GetProperty("fallback").GetString());
+        Assert.NotEqual(Guid.Empty, detail.GetProperty("skillId").GetGuid());
         Assert.Equal("assessed", detail.GetProperty("assessmentResult").GetString());
         Assert.Equal("Independent", detail.GetProperty("assistance").GetString());
         Assert.DoesNotContain("A response used only for this test.", detail.GetRawText());
