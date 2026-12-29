@@ -28,8 +28,12 @@ public sealed partial class PostgresTesterModeTests
         using var host = Host();
         using var client = host.CreateClient();
         var journal = host.Services.GetRequiredService<DiagnosticJournal>();
-        var context = await journal.CaptureAsync(Tester, Guid.NewGuid(), null, null, default);
+        var correlation = Guid.NewGuid();
+        DiagnosticJournal.Context? context = null;
+        await EventuallyAsync(async () =>
+            (context = await journal.CaptureAsync(Tester, correlation, null, null, default)) is not null);
         Assert.NotNull(context);
+        Assert.False(context.Detailed);
         using (DiagnosticJournal.Enter(context))
         {
             for (var index = 0; index < 128; index++)
@@ -38,6 +42,12 @@ public sealed partial class PostgresTesterModeTests
         await AuthorizeAsync(client);
         using var writer = ActivatorUtilities.CreateInstance<DiagnosticWriter>(host.Services);
         await writer.StartAsync(default);
+        await EventuallyAsync(async () =>
+        {
+            await using var db = Open();
+            return await db.Set<DiagnosticEvent>().CountAsync(row =>
+                row.OwnerId == Tester.Value && row.Code == "request_received") == 128;
+        });
         await writer.StopAsync(default);
         await using var scope = host.Services.CreateAsyncScope();
         var export = await scope.ServiceProvider.GetRequiredService<DiagnosticExportReader>().BuildAsync(Job(DiagnosticExportMode.Full), default);
