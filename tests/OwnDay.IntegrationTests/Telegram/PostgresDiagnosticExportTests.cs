@@ -33,9 +33,11 @@ public sealed partial class PostgresTesterModeTests
         await PostAsync(client, 992, "/feedback Wrong exercise");
         await PostAsync(client, 992, "/feedback duplicate");
         await PostAsync(client, 993, "/feedback password=private");
+        await PostAsync(client, 995, "/feedback invalid\0comment");
         await using var db = Open();
         var incidents = await db.Set<DiagnosticEvent>().Where(row => row.Code == DiagnosticIncident.Code).ToListAsync();
-        Assert.Equal(2, incidents.Count);
+        Assert.Equal(3, incidents.Count);
+        Assert.DoesNotContain(incidents, row => row.Data.Contains("invalid", StringComparison.Ordinal));
         Assert.DoesNotContain(incidents, row => row.Data.Contains("private", StringComparison.Ordinal));
         var incident = Assert.Single(incidents, row => row.Data.Contains("Wrong exercise", StringComparison.Ordinal));
         Assert.NotNull(incident.RequestId);

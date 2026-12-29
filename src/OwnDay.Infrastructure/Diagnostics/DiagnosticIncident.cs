@@ -31,7 +31,7 @@ internal static class DiagnosticIncident
             detail = new { comment, commentStatus, build, selection = "latest_learning_receipt" }
         }, JsonSerializerOptions.Web);
         db.Add(new DiagnosticEvent(id, owner.Value, fence?.Generation ?? Guid.Empty, now, "feedback", Code,
-            "info", id, requestId, null, null, 1, "tester", data, fence?.DetailGeneration ?? Guid.Empty));
+            "info", requestId ?? id, requestId, null, null, 1, "tester", data, fence?.DetailGeneration ?? Guid.Empty));
         return id;
     }
 }

@@ -49,7 +49,7 @@ public sealed partial class DiagnosticText
 
     private bool HasProtectedText(string value)
     {
-        if (TesterModeService.ContainsSecretPrefix(value)) return true;
+        if (value.Contains('\0') || TesterModeService.ContainsSecretPrefix(value)) return true;
         foreach (var secret in _configuredSecrets)
             if (value.Contains(secret, StringComparison.Ordinal)) return true;
         return CredentialPattern().IsMatch(value);
