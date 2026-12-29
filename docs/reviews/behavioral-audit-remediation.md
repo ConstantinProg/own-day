@@ -172,3 +172,22 @@ attempt. Read at most two owner-scoped rows and request explicit selection on
 a tie. Keep final lessons excluded as sources for ordinary practice.
 Release filters FinalAssessment_ConfirmsGoal, SimultaneousAssessments and
 AppealVerifies passed all six PostgreSQL cases after the changes.
+
+50b4edd review confirmed the bounded query keeps ownership filters and explicit
+attempt selection. No further assessment findings.
+
+### Separate PostgreSQL fixture follow-up
+
+With pooling enabled the pre-review run passed 969 unit (one skipped) and
+581 integration with three skips and one failure. SaveStep_LeaseExpiresDuringWrite
+received no lease before the rollback exercise. With the Learning fixture using
+database time, 12 focused checks passed. The next run passed 969 unit and 582
+integration with the same four skips and one different failure.
+ProcessJobAsync_ResultAlreadySaved hit the analysis time-order invariant.
+Both fixtures mixed PostgreSQL timestamp checks and host timestamps. The precise
+clock offsets at failure were not captured. Use clock_timestamp() on the same
+database for immediate eligibility and completion. Assert that a lease exists
+before checking expiry. Production clocks, retries and assertions are unchanged
+apart from the additional test assertion. PostgresInboxAnalysisJobTests,
+PostgresLearningWorkerTests, SaveStep_LeaseExpiresDuringWrite and PostgresTestPoolTests
+passed 47/47 in Release with default pooling on a new PostgreSQL 18 instance.

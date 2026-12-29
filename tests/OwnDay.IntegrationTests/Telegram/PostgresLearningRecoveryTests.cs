@@ -82,10 +82,11 @@ public sealed partial class PostgresLearningProviderTests
         async Task AddOwnerAsync(long owner, int update)
         {
             await using var db = Open();
+            var now = await PostgresTestClock.UtcNowAsync(db);
             db.Add(new LearningRequest
             {
                 UserId = new(owner), Sequence = 1, SourceKey = "telegram:update:" + update, SourceUpdateId = update, ChatId = owner,
-                Status = LearningRequestStatus.Ready, Outcome = null, ReceivedAt = DateTime.UtcNow, AvailableAt = DateTime.UtcNow,
+                Status = LearningRequestStatus.Ready, Outcome = null, ReceivedAt = now, AvailableAt = now,
                 NormalizedInput = System.Text.Json.JsonSerializer.Serialize(new LearningCommandInput("learn", "English"), System.Text.Json.JsonSerializerOptions.Web)
             });
             await db.SaveChangesAsync();

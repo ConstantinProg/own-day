@@ -439,15 +439,15 @@ public sealed partial class PostgresLearningProviderTests : IAsyncLifetime
     private async Task EnqueueAsync(string command, string arguments)
     {
         await using var db = Open();
-        db.Add(Request(command, arguments));
+        db.Add(Request(command, arguments, await PostgresTestClock.UtcNowAsync(db)));
         await db.SaveChangesAsync();
     }
 
-    private static LearningRequest Request(string name, string arguments) => new()
+    private static LearningRequest Request(string name, string arguments, DateTime now) => new()
     {
         UserId = new(101), Sequence = 1, SourceKey = "telegram:update:1", SourceUpdateId = 1,
         SourceMessageId = 1, ChatId = 101, Status = LearningRequestStatus.Ready, Outcome = null,
-        ReceivedAt = DateTime.UtcNow, AvailableAt = DateTime.UtcNow,
+        ReceivedAt = now, AvailableAt = now,
         NormalizedInput = JsonSerializer.Serialize(new LearningCommandInput(name, arguments), JsonSerializerOptions.Web)
     };
 
@@ -628,7 +628,7 @@ public sealed partial class PostgresLearningProviderTests : IAsyncLifetime
                 """, cancellationToken);
             if (inserted == 0) return;
             await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({dispatch.Command.UserId.Value})", cancellationToken);
-            db.Add(Request(dispatch.Command.Name, dispatch.Command.Arguments));
+            db.Add(Request(dispatch.Command.Name, dispatch.Command.Arguments, await PostgresTestClock.UtcNowAsync(db, cancellationToken)));
             await db.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }

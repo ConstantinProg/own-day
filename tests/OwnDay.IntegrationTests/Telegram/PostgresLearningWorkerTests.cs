@@ -303,11 +303,12 @@ public sealed class PostgresLearningWorkerTests : IAsyncLifetime
     private async Task<Guid> SeedAsync(long user, long sequence, int update, string name)
     {
         await using var db = Open();
+        var now = await PostgresTestClock.UtcNowAsync(db);
         var request = new LearningRequest
         {
             UserId = new UserId(user), Sequence = sequence, SourceKey = $"telegram:update:{update}",
             SourceUpdateId = update, SourceMessageId = update, ChatId = user, Status = LearningRequestStatus.Ready,
-            Outcome = null, CompletedAt = null, ReceivedAt = DateTime.UtcNow, AvailableAt = DateTime.UtcNow,
+            Outcome = null, CompletedAt = null, ReceivedAt = now, AvailableAt = now,
             NormalizedInput = JsonSerializer.Serialize(new LearningCommandInput(name, ""), JsonSerializerOptions.Web)
         };
         db.Add(request);

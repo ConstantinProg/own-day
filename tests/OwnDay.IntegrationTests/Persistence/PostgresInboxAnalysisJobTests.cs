@@ -169,7 +169,7 @@ public sealed class PostgresInboxAnalysisJobTests : IAsyncLifetime
         {
             var job = await db.InboxAnalysisJobs.SingleAsync(Token);
             Assert.Equal(InboxAnalysisJobStatus.Ready, job.Status);
-            Assert.InRange((job.AvailableAt - DateTime.UtcNow).TotalSeconds, 10, 31);
+            Assert.InRange((job.AvailableAt - await PostgresTestClock.UtcNowAsync(db, Token)).TotalSeconds, 10, 31);
             Assert.Null(await Jobs(db).ClaimAsync(TimeSpan.FromMinutes(2), Token));
             Assert.Equal(InboxAnalysisStatus.Pending, (await db.InboxAnalyses.SingleAsync(Token)).Status);
         }
@@ -451,7 +451,7 @@ public sealed class PostgresInboxAnalysisJobTests : IAsyncLifetime
             var lease = (await Jobs(db).ClaimAsync(TimeSpan.FromMinutes(2), Token))!;
             var analysis = (await Jobs(db).StartAsync(lease, new("fake", "v1", "v1"), "{}", "hash", "hash", Token))!;
             // Simulate an old/non-atomic writer or recovery of a result committed before the job acknowledgement.
-            analysis.Finish(InboxAnalysisStatus.Completed, DateTime.UtcNow, "{}",
+            analysis.Finish(InboxAnalysisStatus.Completed, await PostgresTestClock.UtcNowAsync(db, Token), "{}",
                 JsonSerializer.Deserialize<InboxAnalysisOutput>(Response().Json, InboxAnalysisJson.Options));
             await db.SaveChangesAsync(Token);
         }

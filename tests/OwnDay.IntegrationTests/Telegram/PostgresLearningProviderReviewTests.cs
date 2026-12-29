@@ -17,7 +17,8 @@ public sealed partial class PostgresLearningProviderTests
         await EnqueueAsync("learn", "English");
         using var host = Host(new Probe("generate"), worker: false);
         using var scope = host.Services.CreateScope();
-        var lease = (await scope.ServiceProvider.GetRequiredService<ILearningRequestStore>().ClaimAsync(TimeSpan.FromMinutes(1), default))!;
+        var lease = await scope.ServiceProvider.GetRequiredService<ILearningRequestStore>().ClaimAsync(TimeSpan.FromMinutes(1), default);
+        Assert.NotNull(lease);
         await using var db = new OwnDayDbContext(new DbContextOptionsBuilder<OwnDayDbContext>()
             .UseNpgsql(_connection).AddInterceptors(new SlowCheckpoint()).Options);
         var step = new LearningProviderStep { Kind = "generate", Input = "{}", Fingerprint = new('A', 64), TargetStamp = new('B', 64) };
