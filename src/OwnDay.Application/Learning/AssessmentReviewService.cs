@@ -4,6 +4,7 @@ using OwnDay.Domain.Learning;
 
 namespace OwnDay.Application.Learning;
 
+public sealed record AssessmentReference(Guid LessonId, int Version);
 public sealed record AssessmentAttempt(Lesson Lesson, LearningEvidence Evidence);
 
 public interface IAssessmentReviewStore
@@ -29,6 +30,19 @@ public sealed class AssessmentReviewService(IAssessmentReviewStore attempts, IKn
             ? Guid.TryParse(input.Trim(), out var id) ? await attempts.FindAsync(user, id, token) : null
             : await attempts.FindLatestAsync(user, programId, token);
         return attempt is null ? new AssessmentReviewResult.NotFound() : new AssessmentReviewResult.Detail(attempt);
+    }
+
+    public async Task<AssessmentReviewResult> ReviewPreviousAsync(UserId user, Guid operationId, Guid previousId,
+        Guid? programId, AssessmentReference? shown, string reason, CancellationToken token)
+    {
+        if (shown is null)
+        {
+            var latest = await attempts.FindLatestAsync(user, programId, token);
+            if (latest?.Evidence.RubricEvidence?.Evaluation.OperationId != previousId)
+                return new AssessmentReviewResult.Stale();
+            shown = new(latest.Lesson.Id, 0);
+        }
+        return await ReviewAsync(user, operationId, $"{shown.LessonId}|{shown.Version}|{reason}", token);
     }
 
     public async Task<AssessmentReviewResult> ReviewAsync(UserId user, Guid operationId, string input, CancellationToken token)

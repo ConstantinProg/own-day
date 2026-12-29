@@ -12,8 +12,8 @@ public static class TelegramAssessmentReviewPresenter
             : "Проверка оценки временно недоступна. Действующее решение сохранено. Повторите запрос позже."],
         AssessmentReviewResult.NotFound => [english ? "There is no saved assessment to explain yet."
             : "Пока нет сохранённой оценки, которую можно разобрать."],
-        AssessmentReviewResult.Stale => [english ? "Open the latest assessment and use its appeal details."
-            : "Запрос пересмотра устарел, уже обработан или неполон. Откройте разбор и укажите урок, текущую версию и аргумент."],
+        AssessmentReviewResult.Stale => [english ? "Open /learn_assessment and use its appeal details."
+            : "Запрос пересмотра устарел, уже обработан или неполон. Откройте /learn_assessment и напишите «оспорить оценку» с аргументом."],
         _ => throw new ArgumentOutOfRangeException(nameof(result))
     };
 
@@ -59,7 +59,7 @@ public static class TelegramAssessmentReviewPresenter
                 })));
             messages.Add(english
                 ? $"To appeal, describe why.\n/learn_appeal {evidence.LessonId} | {evidence.ReviewVersion} | <reason>"
-                : $"Для пересмотра укажите аргумент.\n/learn_appeal {evidence.LessonId} | {evidence.ReviewVersion} | <аргумент>");
+                : $"Напишите «оспорить оценку» и ваш аргумент или используйте команду.\n/learn_appeal {evidence.LessonId} | {evidence.ReviewVersion} | <аргумент>");
         }
         if ((detail.Revision ?? evidence.ReviewHistory?.Revisions.LastOrDefault()) is { } revision)
         {
@@ -72,7 +72,7 @@ public static class TelegramAssessmentReviewPresenter
             };
             messages.Insert(0, outcome + "\n\n" + revision.Primary.Rationale);
             if (revision.Verification is { } verification)
-                messages.Add((english ? "Second check\n" : "Повторная проверка\n") + verification.Rationale);
+                messages.Add((english ? "Second AI check with the same provider\n" : "Повторная проверка ИИ у того же провайдера\n") + verification.Rationale);
         }
         return messages;
     }

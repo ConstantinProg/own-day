@@ -68,3 +68,16 @@ Second failure showed DiagnosticUncertainty already models self-report without c
 Restore that path and recognize English uncertainty. Release DiagnosticInput,
 SubjectDiagnostic, AmbiguousInputAcrossRestart and PostgresTestPoolTests passed 11 unit
 and 12 integration. Both pooled failures covered.
+
+95dbf5d review confirmed self-report and help remain separate, no findings.
+
+## M02 - Completed
+
+BD-03 reproduced by checking the actual revision argument (a later technical
+command had masked the rejected natural appeal). AssessmentReviewService accepts
+a reference from the immediately preceding completed request in the same chat,
+or matches the rubric operation ID. Otherwise reopen /learn_assessment.
+Binding concerns committed reply intent, not verified delivery or reading.
+BR-02 second provider assessment remains correlated. Preserve stage strings for replay,
+label provenance in Telegram. AppealVerifies passed all 3 hosted variants including
+raw command, natural with and without details, rollback, replay, owner and version checks.

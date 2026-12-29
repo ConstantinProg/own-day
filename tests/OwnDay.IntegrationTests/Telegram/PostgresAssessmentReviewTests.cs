@@ -9,8 +9,11 @@ namespace OwnDay.IntegrationTests.Telegram;
 
 public sealed partial class PostgresLearningProviderTests
 {
-    [Fact]
-    public async Task Post_AppealVerifiesAgainstOriginalRubric_PreservesInitialGradeAndRecalculatesProgress()
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public async Task Post_AppealVerifiesAgainstOriginalRubric_PreservesInitialGradeAndRecalculatesProgress(bool natural, bool openDetails)
     {
         var probe = new Probe("")
         {
@@ -40,18 +43,20 @@ public sealed partial class PostgresLearningProviderTests
             Assert.Empty(await db.Set<ReviewSchedule>().ToListAsync());
         }
 
-        var appeal = $"/learn_appeal {id} | 0 | Связь с перестановкой указана в уточнении";
+        var appealId = openDetails ? 9 : 8;
+        const string reason = "Связь с перестановкой указана в уточнении";
+        var appeal = natural ? $"оспорить оценку {reason}" : $"/learn_appeal {id} | 0 | {reason}";
         using (var host = ConsultationHost(probe))
         using (var client = host.CreateClient())
         {
-            await SendEnglishAsync(client, 8, "оспорить оценку");
+            if (openDetails) await SendEnglishAsync(client, 8, "оспорить оценку");
             Assert.Equal(2, probe.AssessedAnswers.Count);
         }
         using (var host = Host(probe, worker: false, publicIngress: true, interceptor: new RejectBoundary("apply"),
             configure: options => { options.Enabled = true; options.DialogueEnabled = true; }))
         using (var client = host.CreateClient())
         {
-            using var accepted = await PostPublicAsync(client, 9, appeal);
+            using var accepted = await PostPublicAsync(client, appealId, appeal);
             accepted.EnsureSuccessStatusCode();
             using var scope = host.Services.CreateScope();
             var lease = (await scope.ServiceProvider.GetRequiredService<ILearningRequestStore>().ClaimAsync(TimeSpan.FromMinutes(1), default))!;
@@ -67,13 +72,13 @@ public sealed partial class PostgresLearningProviderTests
         using (var host = ConsultationHost(probe))
         using (var client = host.CreateClient())
         {
-            await WaitAllPublicAsync(9);
-            await SendEnglishAsync(client, 10, $"/learn_appeal {id} | 0 | Другая формулировка");
-            using var duplicate = await PostPublicAsync(client, 9, appeal);
+            await WaitAllPublicAsync(appealId);
+            await SendEnglishAsync(client, appealId + 1, $"/learn_appeal {id} | 0 | Другая формулировка");
+            using var duplicate = await PostPublicAsync(client, appealId, appeal);
             duplicate.EnsureSuccessStatusCode();
-            await SendEnglishAsync(client, 11, "/learn_progress");
-            await TelegramCurriculumFixture.PostAsync(client, 12, 202, $"/learn_appeal {id} | 1 | Попытка другого владельца");
-            await WaitAllPublicAsync(12);
+            await SendEnglishAsync(client, appealId + 2, "/learn_progress");
+            await TelegramCurriculumFixture.PostAsync(client, appealId + 3, 202, $"/learn_appeal {id} | 1 | Попытка другого владельца");
+            await WaitAllPublicAsync(appealId + 3);
         }
 
         await using var result = Open();
@@ -81,13 +86,25 @@ public sealed partial class PostgresLearningProviderTests
         Assert.Equal(AnswerAssessmentStatus.Inconclusive, evidence.AssessmentStatus);
         Assert.False(evidence.AssessedCorrect);
         Assert.True(evidence.EffectiveCorrect);
+        Assert.Equal(reason, Assert.Single(evidence.ReviewHistory!.Revisions).Argument);
         Assert.Equal(AssessmentReviewOutcome.Changed, Assert.Single(evidence.ReviewHistory!.Revisions).Outcome);
         Assert.Equal(evidence.ObservedAt.AddDays(1), (await result.Set<ReviewSchedule>().SingleAsync()).DueAt);
         Assert.Equal(SkillMastery.Developing, LearnerSkillState.Evaluate([evidence]).Mastery);
         Assert.Equal(4, probe.AssessedAnswers.Count);
         var reviews = probe.AssessedLessons.Where(snapshot => snapshot.Review is not null).ToArray();
         Assert.Equal(new[] { "Reassessment", "Independent verification" }, reviews.Select(snapshot => snapshot.Review!.Stage));
-        Assert.All(reviews, snapshot => Assert.Null(snapshot.RubricEvaluation));
+        Assert.All(reviews, snapshot =>
+        {
+            Assert.Null(snapshot.RubricEvaluation);
+            Assert.Equal(id, snapshot.Id);
+            Assert.Equal(reason, snapshot.Review!.Argument);
+            Assert.Equal("identity", Assert.Single(snapshot.Content!.StructuredRubric!.Criteria).Code);
+        });
+        Assert.All(probe.AssessedAnswers.Skip(2), answer =>
+        {
+            Assert.Contains("React keeps each item's identity.", answer);
+            Assert.Contains("The key persists when the list is reordered.", answer);
+        });
         Assert.Contains(await result.TelegramOutboxMessages.Select(message => message.Text).ToListAsync(),
             text => text.Contains("Route questions credited: 1/1", StringComparison.Ordinal));
         Assert.False(result.Database.HasPendingModelChanges());

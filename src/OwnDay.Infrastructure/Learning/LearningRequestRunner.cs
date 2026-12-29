@@ -463,12 +463,33 @@ public sealed partial class LearningRequestRunner(IServiceScopeFactory scopes, I
         {
             var assessments = new AssessmentReviewService(services.GetRequiredService<IAssessmentReviewStore>(),
                 services.GetRequiredService<IKnowledgeStore>(), session, services.GetRequiredService<TimeProvider>());
-            var result = operation == DialogueOperationKind.AppealAssessment
-                ? await assessments.ReviewAsync(request.UserId, request.Id, decision.Arguments, token)
-                : await assessments.ExplainAsync(request.UserId, program?.Id, decision.Arguments, token);
+            AssessmentReviewResult result;
+            if (operation == DialogueOperationKind.ExplainAssessment)
+                result = await assessments.ExplainAsync(request.UserId, program?.Id, decision.Arguments, token);
+            else if (command is not null)
+                result = await assessments.ReviewAsync(request.UserId, request.Id, decision.Arguments, token);
+            else
+            {
+                var previous = await db.Set<LearningRequest>().AsNoTracking()
+                    .Where(item => item.UserId == request.UserId && item.Sequence < request.Sequence)
+                    .OrderByDescending(item => item.Sequence)
+                    .Select(item => new { item.Id, item.ChatId, item.CompletedAt, item.SourceMessageId, item.Outcome, item.DialogueOutcomeJson })
+                    .FirstOrDefaultAsync(token);
+                var current = previous is not null && previous.ChatId == request.ChatId &&
+                    previous.CompletedAt <= request.ReceivedAt && previous.SourceMessageId < request.SourceMessageId;
+                var shown = current && previous!.Outcome == "assessment_review" && previous.DialogueOutcomeJson is { } json
+                    ? JsonSerializer.Deserialize<AssessmentReference>(json, JsonSerializerOptions.Web) : null;
+                result = current
+                    ? await assessments.ReviewPreviousAsync(request.UserId, request.Id, previous!.Id, program?.Id, shown, decision.Arguments, token)
+                    : new AssessmentReviewResult.Stale();
+            }
             session.EnsureComplete();
             return new("assessment_review")
-                { Replies = [.. TelegramAssessmentReviewPresenter.Render(result,
+            {
+                DialogueOutcomeJson = result is AssessmentReviewResult.Detail detail
+                    ? JsonSerializer.Serialize(new AssessmentReference(detail.Attempt.Lesson.Id, detail.Attempt.Evidence.ReviewVersion), JsonSerializerOptions.Web)
+                    : null,
+                Replies = [.. TelegramAssessmentReviewPresenter.Render(result,
                     russian.HasValue ? !russian.Value : FirstGoalConsultation.InEnglish(lesson?.Theory ?? program?.Goal))] };
         }
         if (operation == DialogueOperationKind.PreviousTopic)
