@@ -330,8 +330,8 @@ public sealed partial class OpenAILessonTeacher(Func<ChatClient> createClient, I
             {
                 messages = new[]
                 {
-                    new { role = "system", text = diagnosticText?.Filter(prompt) },
-                    new { role = "user", text = diagnosticText?.Filter(serializedInput) }
+                    new { role = "system", text = DiagnosticText.Capture(diagnosticText, prompt, out var systemStatus), textStatus = systemStatus },
+                    new { role = "user", text = DiagnosticText.Capture(diagnosticText, serializedInput, out var userStatus), textStatus = userStatus }
                 },
                 responseSchema = diagnosticText?.Json(schema)
             });
@@ -347,7 +347,10 @@ public sealed partial class OpenAILessonTeacher(Func<ChatClient> createClient, I
                 DurationMs = stopwatch.ElapsedMilliseconds,
                 InputTokens = completion.Usage?.InputTokenCount,
                 OutputTokens = completion.Usage?.OutputTokenCount
-            }, entity: context?.Invocation, detail: () => new { text = diagnosticText?.Filter(visible) });
+            }, entity: context?.Invocation, detail: () => new
+            {
+                text = DiagnosticText.Capture(diagnosticText, visible, out var textStatus), textStatus
+            });
             if (usage is not null)
                 usage.Response = new InboxAnalyzerResponse(string.Empty, completion.Model, completion.Id,
                     completion.Usage?.InputTokenCount, completion.Usage?.OutputTokenCount,

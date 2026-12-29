@@ -210,7 +210,7 @@ public sealed class TelegramUpdateHandler : ITelegramUpdateHandler
             TelegramUpdateRouteResult.Action => "learning_action",
             _ => "command"
         }, UpdateId: update.Id, MessageId: update.Message?.Id),
-            detail: () => new { text = _diagnosticText?.Filter(update.Message?.Text),
+            detail: () => new { text = DiagnosticText.Capture(_diagnosticText, update.Message?.Text, out var textStatus), textStatus,
                 action = (route as TelegramUpdateRouteResult.Action)?.Value.Kind.ToString() }, occurredAt: now);
         try
         {
@@ -515,7 +515,7 @@ public sealed class TelegramUpdateHandler : ITelegramUpdateHandler
     private void WriteReply(TelegramOutboxMessage message, string code) =>
         _journal?.Write("outbox", code, entity: message.Id, detail: () => new
         {
-            text = _diagnosticText?.Filter(message.Text),
+            text = DiagnosticText.Capture(_diagnosticText, message.Text, out var textStatus), textStatus,
             keyboard = _diagnosticText?.Keyboard(message.ReplyMarkupJson)
         });
 

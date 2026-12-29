@@ -206,7 +206,7 @@ public sealed class EfLearningRequestStore(OwnDayDbContext db, DiagnosticJournal
         journal?.Write("outbox", code, new(Kind: message.EditMessageId is null ? "send_message" :
             message.ReplyMarkupJson is null ? "remove_keyboard" : "edit_keyboard"), entity: message.Id, detail: () => new
         {
-            text = diagnosticText?.Filter(message.Text),
+            text = DiagnosticText.Capture(diagnosticText, message.Text, out var textStatus), textStatus,
             keyboard = diagnosticText?.Keyboard(message.ReplyMarkupJson)
         });
 

@@ -23,6 +23,38 @@ namespace OwnDay.IntegrationTests.Telegram;
 public sealed partial class PostgresTesterModeTests
 {
     [Fact]
+    public async Task BuildAsync_PreAuthorizationBatch_ExplainsAllMissingDetailsAfterAuthorization()
+    {
+        using var host = Host();
+        using var client = host.CreateClient();
+        var journal = host.Services.GetRequiredService<DiagnosticJournal>();
+        var context = await journal.CaptureAsync(Tester, Guid.NewGuid(), null, null, default);
+        Assert.NotNull(context);
+        using (DiagnosticJournal.Enter(context))
+        {
+            for (var index = 0; index < 128; index++)
+                journal.Write("telegram", "request_received", detail: () => new { text = "before access" });
+        }
+        await AuthorizeAsync(client);
+        using var writer = ActivatorUtilities.CreateInstance<DiagnosticWriter>(host.Services);
+        await writer.StartAsync(default);
+        await writer.StopAsync(default);
+        await using var scope = host.Services.CreateAsyncScope();
+        var export = await scope.ServiceProvider.GetRequiredService<DiagnosticExportReader>().BuildAsync(Job(DiagnosticExportMode.Full), default);
+        using var archive = new ZipArchive(new MemoryStream(export.Bytes!));
+        using var stream = Assert.Single(archive.Entries).Open();
+        using var package = await JsonDocument.ParseAsync(stream);
+        var timeline = package.RootElement.GetProperty("timeline").EnumerateArray().ToArray();
+        Assert.Equal(128, timeline.Length);
+        Assert.All(timeline, item =>
+        {
+            Assert.Equal(JsonValueKind.Null, item.GetProperty("data").GetProperty("detail").ValueKind);
+            Assert.Equal("tester_unauthorized", item.GetProperty("detailStatus").GetString());
+        });
+        Assert.DoesNotContain("before access", package.RootElement.GetRawText());
+    }
+
+    [Fact]
     public async Task Post_Feedback_IsPrivateIdempotentAndExportedByOwner()
     {
         using var host = Host();
@@ -616,6 +648,8 @@ public sealed partial class PostgresTesterModeTests
         await using var saved = Open();
         var payloads = string.Join('\n', await saved.Set<DiagnosticEvent>().Select(row => row.Data).ToArrayAsync());
         Assert.Contains("tester content", payloads);
+        Assert.Contains("excluded", payloads);
+        Assert.Contains("tester_unauthorized", payloads);
         Assert.DoesNotContain("ordinary content", payloads);
         Assert.DoesNotContain("integration-db-secret", payloads);
         Assert.DoesNotContain("after revocation content", payloads);

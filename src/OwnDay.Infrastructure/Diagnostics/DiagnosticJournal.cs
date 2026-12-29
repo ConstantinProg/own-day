@@ -52,12 +52,13 @@ public sealed class DiagnosticJournal(IServiceScopeFactory scopes, IOptions<Diag
     internal async Task<Context?> CaptureAsync(UserId owner, Guid correlation, Guid? request, int? attempt, CancellationToken token)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        deadline.CancelAfter(TimeSpan.FromMilliseconds(300));
         try
         {
             await using var scope = scopes.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<OwnDayDbContext>();
             if (!db.Database.IsNpgsql()) return null;
+            // Keep first-use EF model initialization outside the database I/O budget.
+            deadline.CancelAfter(TimeSpan.FromMilliseconds(300));
             var state = await db.Database.SqlQuery<DiagnosticAccess>($"""
                 SELECT COALESCE(f."Generation", '00000000-0000-0000-0000-000000000000'::uuid) AS "Generation",
                     COALESCE(f."DetailGeneration", '00000000-0000-0000-0000-000000000000'::uuid) AS "DetailGeneration",

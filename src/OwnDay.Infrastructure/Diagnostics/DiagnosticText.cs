@@ -32,6 +32,13 @@ public sealed partial class DiagnosticText
             .OfType<string>().Where(secret => !string.IsNullOrWhiteSpace(secret)).OrderByDescending(secret => secret.Length).ToArray();
     }
 
+    internal static string? Capture(DiagnosticText? filter, string? value, out string status)
+    {
+        var safe = filter?.Filter(value);
+        status = value is null ? "absent" : safe is null ? "excluded" : "present";
+        return safe;
+    }
+
     internal string? Filter(string? value)
     {
         if (value is null || HasProtectedText(value)) return null;
