@@ -1,0 +1,31 @@
+# Behavioral audit remediation
+
+## M00 - OwnDay 0.6.0
+
+2026-12-29. main dd5286f7f2bfc287fc584c9afa25b932803abd5c -> fix/behavioral-audit.
+The Dec 29 M00-M08 plan matches this SHA. Working plan.md is an older M1-M7 plan.
+Excluded existing plan.md, deploy workflow, GITHUB_SECRETS.md and deploy/production/.
+SDK 11.0.101, net10.0, disposable postgres:18 on loopback 55489 via OWNDAY_TEST_POSTGRES_CONNECTION.
+dotnet restore OwnDay.slnx and dotnet build OwnDay.slnx -c Release --no-restore passed without warnings.
+Test command throughout is dotnet test OwnDay.slnx -c Release --no-build unless specified.
+Use hosted PostgreSQL fixtures and controlled generation, classification, grading and replay.
+Keep LearningRequestRunner fences, provider checkpoints, ledger, outbox, legacy commands,
+retention and historical payloads intact. No live services.
+
+### Initial evidence and checks planned against Phase 6 FR-03 through FR-13
+
+| ID | Source observation | Acceptance probe |
+|---|---|---|
+|BD-04/05, BR-01|LearningDialogueService checks pending choices and returning recap before dispatch|G03/04/13 pause, late answer, ambiguous English imperative|
+|BD-03, BR-02|Natural appeal passes raw reason to AssessmentReviewService token parser|G05 owner, version, duplicate and disputed evidence|
+|BD-02, BR-05|LearningService.Format forces IncludeTheory false. AdaptiveTeaching compares exact normalized fingerprints|G06/14 replacement B, reject exact repeats, expert paraphrase pairs|
+|BD-01, BR-07|LearnerSkillState.Evaluate aggregates all negatives|G01/02 fresh independent evidence versus assistance, preserve review history|
+|BD-06/07/08|LearningService uses constant ExplainAsync request, unscoped generation and single snapshot|G07/08 inspect teacher inputs across lessons, reset and restart|
+|BR-03/04/06|Structured rubric and final route marker alone cannot prove semantic quality or language coverage|G09/10 invalid key, unseen applied task, multilingual golden-v1|
+|BR-08|Hosted fakes cannot evaluate live routing or accessibility|G11/12 replay and denial tests, separate external protocol|
+
+Risks are hypotheses pending checks. No change to production behavior here.
+Baseline unit 944 passed, 1 skipped. Integration 203 passed, 3 skipped,
+372 failed with PostgreSQL 53300 (per-schema pools exhausted 100 connections).
+Recheck running with Pooling=false on unchanged binaries. Use this setting below.
+M00 Completed for baseline inventory. No product failure inferred from 53300.
