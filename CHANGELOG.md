@@ -2,6 +2,26 @@
 
 Здесь собраны пользовательские изменения по выпущенным версиям OwnDay. Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/).
 
+## [0.7.0] - 2026-12-29
+
+### Добавлено
+
+- Тестировщики могут сообщить о проблеме в личном чате через `/feedback` и выгрузить её детали через `/export incident <uuid>`.
+
+### Исправлено
+
+- Бот сохраняет контекст при уточнениях и возвращении к занятию, запрашивает подтверждение перед заменой ответа и учитывает возражения по оценке.
+- Новые самостоятельные решения помогают восстановить оценку освоения темы. Итоговые задания больше не дублируют недавнюю практику.
+
+### Added
+
+- Testers can report a problem in private chat with `/feedback` and export its details with `/export incident <uuid>`.
+
+### Fixed
+
+- The bot preserves context across clarifications and resumed lessons, asks before replacing an answer and considers grading appeals.
+- Fresh independent solutions can restore mastery. Final tasks no longer duplicate recent practice.
+
 ## [0.6.0] - 2026-12-01
 
 ### Добавлено
