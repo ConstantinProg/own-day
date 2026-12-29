@@ -118,13 +118,17 @@ internal sealed partial class DiagnosticExportReader(OwnDayDbContext db, TesterM
         await RowsAsync(writer, transaction, completeness, "timeline", events.OrderBy(row => row.OccurredAt).ThenBy(row => row.Id),
             row =>
             {
-                summary.Count(row);
+                var data = JsonSerializer.Deserialize<JsonElement>(row.Data);
+                var detailStatus = data.TryGetProperty("detailOmitted", out var omitted) && omitted.ValueKind == JsonValueKind.String
+                    ? omitted.GetString()! : data.TryGetProperty("detail", out var detail) && detail.ValueKind != JsonValueKind.Null
+                        ? "present" : "unknown";
+                summary.Count(row, detailStatus);
                 return new
                 {
                     row.Id, row.OwnerId, row.OccurredAt, row.Category, row.Code, row.Severity, row.CorrelationId,
                     operationId = row.Category == "llm" ? row.EntityId : row.RequestId ?? row.CorrelationId,
                     row.RequestId, row.AttemptNumber, row.EntityId, row.SchemaVersion, row.Detail,
-                    data = JsonSerializer.Deserialize<JsonElement>(row.Data)
+                    data, detailStatus
                 };
             }, token);
 
@@ -313,8 +317,11 @@ internal sealed partial class DiagnosticExportReader(OwnDayDbContext db, TesterM
         public int RejectedDecisions { get; private set; }
         public int TelegramErrors { get; private set; }
 
-        internal void Count(DiagnosticEvent row)
+        public Dictionary<string, int> DetailCounts { get; } = [];
+
+        internal void Count(DiagnosticEvent row, string detailStatus)
         {
+            DetailCounts[detailStatus] = DetailCounts.GetValueOrDefault(detailStatus) + 1;
             Events++;
             if (row.Category == "llm" && row.EntityId is { } attempt &&
                 row.Code is "provider_outcome_unknown" or "provider_attempt_finished" or "llm_call_failed")

@@ -41,6 +41,20 @@ public sealed class DiagnosticJournalTests
         Assert.True(journal.Reader.TryRead(out var row));
         Assert.Equal("minimal", row.Detail);
         Assert.DoesNotContain("tester only", row.Data);
+        Assert.Contains("tester_unauthorized", row.Data);
+    }
+
+    [Fact]
+    public void Write_BrokenDetail_PreservesMinimalEventWithoutExceptionText()
+    {
+        using var services = new ServiceCollection().BuildServiceProvider();
+        var journal = new DiagnosticJournal(services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new DiagnosticOptions()), new TesterModeOptions(), TimeProvider.System);
+        using var current = DiagnosticJournal.Enter(new(42, Guid.Empty, true, Guid.NewGuid(), null, null));
+        journal.Write("learning", "decision", detail: () => throw new InvalidOperationException("private"));
+        Assert.True(journal.Reader.TryRead(out var row));
+        Assert.Contains("detail_failed", row.Data);
+        Assert.DoesNotContain("private", row.Data);
     }
 
     [Fact]

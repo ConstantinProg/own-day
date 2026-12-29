@@ -69,7 +69,7 @@ public sealed class DiagnosticJournal(IServiceScopeFactory scopes, IOptions<Diag
                     SELECT 1 FROM learning_requests r WHERE r.id = {request} AND r.user_id = o.owner_id)
                 """).SingleOrDefaultAsync(deadline.Token);
             return state is null ? null : new(owner.Value, state.Generation, tester.Enabled && state.Authorized, correlation, request, attempt,
-                DetailGeneration: state.DetailGeneration);
+                DetailGeneration: state.DetailGeneration, DisabledReason: tester.Enabled ? null : "tester_disabled");
         }
         catch (Exception) when (!token.IsCancellationRequested)
         {
@@ -91,8 +91,21 @@ public sealed class DiagnosticJournal(IServiceScopeFactory scopes, IOptions<Diag
         if (Current.Value is not { } context) return;
         try
         {
-            var detailed = context.Detailed && detail is not null;
-            var json = JsonSerializer.Serialize(new { fields, detail = detailed ? detail!() : null }, JsonSerializerOptions.Web);
+            var omission = detail is null ? "not_applicable" : context.Detailed ? null :
+                context.DisabledReason ?? "tester_unauthorized";
+            string json;
+            try
+            {
+                json = JsonSerializer.Serialize(new { fields, detail = omission is null ? detail!() : null,
+                    detailOmitted = omission }, JsonSerializerOptions.Web);
+            }
+            catch (Exception) when (omission is null)
+            {
+                CountDropped();
+                omission = "detail_failed";
+                json = JsonSerializer.Serialize(new { fields, detailOmitted = omission }, JsonSerializerOptions.Web);
+            }
+            var detailed = omission is null;
             if (Encoding.UTF8.GetByteCount(json) > 256 * 1024)
             {
                 CountDropped();
@@ -111,7 +124,8 @@ public sealed class DiagnosticJournal(IServiceScopeFactory scopes, IOptions<Diag
     }
 
     internal sealed record Context(long Owner, Guid Generation, bool Detailed, Guid Correlation, Guid? Request, int? Attempt,
-        Guid? Invocation = null, int? Step = null, string? Purpose = null, int? PromptVersion = null, Guid DetailGeneration = default, CancellationToken WorkerStoppingToken = default);
+        Guid? Invocation = null, int? Step = null, string? Purpose = null, int? PromptVersion = null,
+        Guid DetailGeneration = default, CancellationToken WorkerStoppingToken = default, string? DisabledReason = null);
     private sealed record DiagnosticAccess(Guid Generation, Guid DetailGeneration, bool Authorized);
 
     private sealed class RestoreContext(Context? previous) : IDisposable

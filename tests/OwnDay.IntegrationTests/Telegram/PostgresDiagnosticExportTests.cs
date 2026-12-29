@@ -91,6 +91,10 @@ public sealed partial class PostgresTesterModeTests
         Assert.Equal(1, snapshot.GetProperty("llmBudget").GetProperty("retainedCallsWithoutCostEstimate").GetInt64());
         Assert.Equal(1, root.GetProperty("summary").GetProperty("selectedTimeline").GetProperty("timedOutAttempts").GetInt32());
         var timeline = root.GetProperty("timeline").EnumerateArray().ToArray();
+        Assert.Contains(timeline, row => row.GetProperty("detailStatus").GetString() == "present");
+        Assert.Contains(timeline, row => row.GetProperty("detailStatus").GetString() == "not_applicable");
+        Assert.Equal(timeline.Length, root.GetProperty("summary").GetProperty("selectedTimeline")
+            .GetProperty("detailCounts").EnumerateObject().Sum(pair => pair.Value.GetInt32()));
         var failure = Assert.Single(timeline, row => row.GetProperty("code").GetString() == "provider_outcome_unknown");
         var fields = failure.GetProperty("data").GetProperty("fields");
         Assert.Equal("worker_deadline", fields.GetProperty("cancellationSource").GetString());
