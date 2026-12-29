@@ -144,7 +144,7 @@ public sealed partial class PostgresLearningProviderTests
                 lesson.LinkToProgram(program, topic.Code);
                 lesson.LinkToSkill(skill);
                 lesson.Complete("Самостоятельный ответ", "Верно", true);
-                seed.AddRange(skill, lesson, LearningEvidence.FromAnswer(lesson, _now, "fixture"));
+                seed.AddRange(skill, lesson, LearningEvidence.FromAnswer(lesson, _now.AddDays(-1), "fixture"));
             }
             await seed.SaveChangesAsync();
         }
@@ -210,6 +210,8 @@ public sealed partial class PostgresLearningProviderTests
         var generalKnowledge = new EfKnowledgeStore(saved);
         Assert.Null(await generalKnowledge.FindAsync(_user, skillId, default));
         Assert.DoesNotContain(await generalKnowledge.ListAsync(_user, 0, 10, default), skill => skill.Id == skillId);
+        var latestAssessment = await new EfAssessmentReviewStore(saved).FindLatestAsync(_user, programId, default);
+        Assert.Equal(completed.Id, latestAssessment?.Lesson.Id);
         var latestPracticeSource = await new EfLessonStore(saved).FindLatestAssessedAsync(_user, programId, default);
         Assert.NotNull(latestPracticeSource);
         Assert.Null(latestPracticeSource.GoalAssessmentRouteVersion);

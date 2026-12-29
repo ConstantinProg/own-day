@@ -157,3 +157,18 @@ additional learner text. GoldenDialogueCases, AssessedAnswerWithFailedContinuati
 QuestionAndFormatChange and PostgresTestPoolTests passed 1 unit and 3 hosted.
 See evaluation/learning/behavioral-acceptance.md for repeatable commands and
 external gates. Model policy, paid calls, real Telegram and NVDA remain external.
+
+8ba7508 review confirmed existing diagnostic permissions, proposal labels and
+no new raw content. Smoke configuration matches the bounded protocol.
+
+## M08 - Integrated review
+
+The complete diff from dd5286f through 8ba7508 exposed a cross-feature gap.
+The two final assessment fixtures retrieved a route grade. EfAssessmentReviewStore
+ignored PracticeProgramId. Fixing scope also exposed tied timestamps in the
+fixed-clock fixture. Seed older route evidence one day earlier, and independently
+verify the tied case. That regression failed because UUID ordering guessed an
+attempt. Read at most two owner-scoped rows and request explicit selection on
+a tie. Keep final lessons excluded as sources for ordinary practice.
+Release filters FinalAssessment_ConfirmsGoal, SimultaneousAssessments and
+AppealVerifies passed all six PostgreSQL cases after the changes.

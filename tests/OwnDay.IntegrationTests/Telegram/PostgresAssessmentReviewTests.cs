@@ -9,6 +9,28 @@ namespace OwnDay.IntegrationTests.Telegram;
 
 public sealed partial class PostgresLearningProviderTests
 {
+    [Fact]
+    public async Task FindLatestAsync_SimultaneousAssessments_RequiresExplicitLesson()
+    {
+        await using var db = Open();
+        var skill = Skill.Create(_user, "Fractions");
+        db.Add(skill);
+        Lesson Add(string question)
+        {
+            var lesson = Lesson.Start(_user, "Fractions", "Theory", question);
+            lesson.LinkToSkill(skill);
+            lesson.Complete("Answer", "Feedback", true);
+            db.AddRange(lesson, LearningEvidence.FromAnswer(lesson, _now, "fixture"));
+            return lesson;
+        }
+        var first = Add("Compare");
+        Add("Add");
+        await db.SaveChangesAsync();
+        var store = new OwnDay.Infrastructure.Persistence.EfAssessmentReviewStore(db);
+        Assert.Null(await store.FindLatestAsync(_user, null, default));
+        Assert.Equal(first.Id, (await store.FindAsync(_user, first.Id, default))?.Lesson.Id);
+    }
+
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, true)]

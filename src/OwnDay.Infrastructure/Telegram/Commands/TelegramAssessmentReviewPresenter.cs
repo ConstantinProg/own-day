@@ -10,8 +10,8 @@ public static class TelegramAssessmentReviewPresenter
         AssessmentReviewResult.Detail detail => RenderDetail(detail, english),
         AssessmentReviewResult.Unavailable => [english ? "The review is temporarily unavailable. Your existing result is saved."
             : "Проверка оценки временно недоступна. Действующее решение сохранено. Повторите запрос позже."],
-        AssessmentReviewResult.NotFound => [english ? "There is no saved assessment to explain yet."
-            : "Пока нет сохранённой оценки, которую можно разобрать."],
+        AssessmentReviewResult.NotFound => [english ? "No unique assessment found. For a saved attempt use /learn_assessment followed by the lesson ID."
+            : "Не удалось однозначно определить оценку. Если знаете номер урока, укажите его после /learn_assessment."],
         AssessmentReviewResult.Stale => [english ? "Open /learn_assessment and use its appeal details."
             : "Запрос пересмотра устарел, уже обработан или неполон. Откройте /learn_assessment и напишите «оспорить оценку» с аргументом."],
         _ => throw new ArgumentOutOfRangeException(nameof(result))
