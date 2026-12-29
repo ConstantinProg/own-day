@@ -236,6 +236,37 @@ public sealed class ExerciseRubricTests
         "Understand type relations", "Describe the relation", "All published criteria must be met.",
         new(1, kind, [new("meaning", "Describe the type relation in your own words.")]));
 
+    [Fact]
+    public void Evaluate_FreshIndependentWorkAfterErrors_RecoversUntilAnotherError()
+    {
+        var skill = Skill.Create(new UserId(1), "Types");
+        var at = DateTimeOffset.UnixEpoch;
+        LearningEvidence Error(int day)
+        {
+            var lesson = Lesson.Start(skill.UserId, skill.Title, "Theory", $"Failed {day}");
+            lesson.LinkToSkill(skill);
+            lesson.Complete("Wrong", "Feedback", false);
+            return LearningEvidence.FromAnswer(lesson, at.AddDays(day), "test");
+        }
+        LearningEvidence[] work = [Error(0), Error(1),
+            Record(skill, "Explain", "First", ExerciseEvidenceKind.Understanding, at.AddDays(2)),
+            Record(skill, "Compare", "Second", ExerciseEvidenceKind.Understanding, at.AddDays(3)),
+            Record(skill, "Apply", "Third", ExerciseEvidenceKind.Application, at.AddDays(4)),
+            Record(skill, "Recall", "Fourth", ExerciseEvidenceKind.Retrieval, at.AddDays(5))];
+
+        Assert.True(LearnerSkillState.Evaluate(work.Take(2)).RepeatedDifficulty);
+        Assert.NotEqual(SkillMastery.Demonstrated, LearnerSkillState.Evaluate(work.Take(5)).Mastery);
+        var recovered = LearnerSkillState.Evaluate(work);
+        Assert.Equal(SkillMastery.Demonstrated, recovered.Mastery);
+        Assert.False(recovered.RepeatedDifficulty);
+        Assert.Equal(2, recovered.NegativeAssessments);
+        Assert.Equal(recovered, LearnerSkillState.Evaluate(work.Reverse().Append(work[0])));
+        var setback = LearnerSkillState.Evaluate(work.Append(Error(6)));
+        Assert.Equal(SkillMastery.Conflicting, setback.Mastery);
+        Assert.False(setback.RepeatedDifficulty);
+        Assert.True(LearnerSkillState.Evaluate(work.Append(Error(6)).Append(Error(7))).RepeatedDifficulty);
+    }
+
     private static LearningEvidence Record(Skill skill, string question, string answer, ExerciseEvidenceKind kind,
         DateTimeOffset at, bool assisted = false)
     {

@@ -92,3 +92,21 @@ domain replacement copies scope and finishes the old question after generation.
 AdaptiveTeachingTests passed 26. BR-05 measured 2 normalized duplicates detected,
 one paraphrase undetected, one distinct accepted. Do not equate semantic similarity
 with identity. Expert paraphrase checks remain external.
+M03 review checked ordering and preservation of old lessons. No findings.
+
+## M04 design before implementation
+
+Keep lifetime counts. Evaluate distinct lessons chronologically by UTC ObservedAt and
+LessonId, grouping simultaneous setbacks conservatively. A fresh negative or conflict
+requires complete independent U x2, A and delayed R strictly after it. Exclude prior
+rubric question fingerprints and repeated independent answers. A conflict is
+never itself a success. Reset the difficulty counter after that complete set.
+Example --U U A R becomes Demonstrated with two historical negatives, then one
+new error is Conflicting without repeated difficulty. Legacy -+++ stays Conflicting.
+No schema, coverage, goal or review deadline mutation.
+
+e9dfb71 reviewed. M04 Completed for BD-01. G01 failed Conflicting before change,
+then Learning filter passed 473 unit, 1 external skip. ExerciseRubricTests covers
+recovery, new error, repeated difficulty, duplicate and reversed input. BR-07
+recommendations remain hypotheses. Existing AdaptiveTeaching reads the derived
+RepeatedDifficulty flag. Old payloads default to historical counts.

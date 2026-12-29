@@ -74,7 +74,9 @@ public sealed record LearnerSkillState(SkillMastery Mastery, int Answers, int Po
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public MasteryEvidenceSummary? EvidenceSummary { get; init; }
 
-    public bool RepeatedDifficulty => NegativeAssessments >= 2;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? UnresolvedErrors { get; init; }
+    public bool RepeatedDifficulty => (UnresolvedErrors ?? NegativeAssessments) >= 2;
 
     public static LearnerSkillState Evaluate(IEnumerable<LearningEvidence> evidence)
     {
@@ -83,22 +85,58 @@ public sealed record LearnerSkillState(SkillMastery Mastery, int Answers, int Po
             throw new ArgumentException("Evidence must belong to one learner and skill.", nameof(evidence));
         var positive = observations.Count(e => e.ChoiceEvidence is null && e.EffectiveCorrect && e.Assistance == AnswerAssistance.Independent &&
             e.EffectiveAssessmentStatus != AnswerAssessmentStatus.Conflict);
-        var negative = observations.Count(e => (e.ChoiceEvidence is { Reused: false, FirstAssistance: AnswerAssistance.Independent } choice
-                ? choice.FirstOutcome != ChoiceOutcome.Correct : e.ChoiceEvidence is null && !e.EffectiveCorrect) &&
-            e.EffectiveAssessmentStatus is not (AnswerAssessmentStatus.Conflict or AnswerAssessmentStatus.Inconclusive));
-        var summary = observations.Any(e => e.RubricEvidence is not null) ? SummarizeRubricEvidence(observations) : null;
-        var demonstrated = summary is null ? positive >= 3 : summary is { Understanding: true, Application: true, Retention: true };
+        var negative = observations.Count(IsNegative);
+        var eligible = IndependentRubricEvidence(observations).ToLookup(item => item.ObservedAt);
+        var current = new List<LearningEvidence>();
+        var recentErrors = 0;
+        var conflict = false;
+        foreach (var group in observations.GroupBy(item => item.ObservedAt).OrderBy(group => group.Key))
+        {
+            var errors = group.Count(IsNegative);
+            var disputed = group.Any(item => item.EffectiveAssessmentStatus == AnswerAssessmentStatus.Conflict);
+            if (errors == 0 && !disputed)
+            {
+                current.AddRange(eligible[group.Key]);
+                continue;
+            }
+
+            // Only a complete independent demonstration closes a previous period of difficulty.
+            if (Complete(SummarizeRubricEvidence(current)))
+            {
+                recentErrors = 0;
+                conflict = false;
+            }
+            current.Clear();
+            recentErrors += errors;
+            conflict |= disputed;
+        }
+
+        var summary = observations.Any(e => e.RubricEvidence is not null) ? SummarizeRubricEvidence(current) : null;
+        var recovered = Complete(summary);
+        var demonstrated = summary is null ? positive >= 3 : recovered;
         var mastery = observations.Length == 0 ? SkillMastery.Unknown
-            : observations.Any(e => e.EffectiveAssessmentStatus == AnswerAssessmentStatus.Conflict) ? SkillMastery.Conflicting
-            : negative > 0 && positive > 0 ? SkillMastery.Conflicting
-            : negative > 0 ? SkillMastery.NeedsPractice
+            : recovered ? SkillMastery.Demonstrated
+            : conflict || recentErrors > 0 && positive > 0 ? SkillMastery.Conflicting
+            : recentErrors > 0 ? SkillMastery.NeedsPractice
             : demonstrated ? SkillMastery.Demonstrated : positive > 0 ? SkillMastery.Developing : SkillMastery.Unknown;
-        return new(mastery, observations.Length, positive, negative) { EvidenceSummary = summary };
+        var unresolved = recovered ? 0 : recentErrors;
+        return new(mastery, observations.Length, positive, negative)
+        {
+            EvidenceSummary = summary,
+            UnresolvedErrors = unresolved == negative ? null : unresolved
+        };
     }
 
-    private static MasteryEvidenceSummary SummarizeRubricEvidence(IEnumerable<LearningEvidence> observations)
+    private static bool IsNegative(LearningEvidence e) =>
+        (e.ChoiceEvidence is { Reused: false, FirstAssistance: AnswerAssistance.Independent } choice
+            ? choice.FirstOutcome != ChoiceOutcome.Correct : e.ChoiceEvidence is null && !e.EffectiveCorrect) &&
+        e.EffectiveAssessmentStatus is not (AnswerAssessmentStatus.Conflict or AnswerAssessmentStatus.Inconclusive);
+
+    private static bool Complete(MasteryEvidenceSummary? summary) =>
+        summary is { Understanding: true, Application: true, Retention: true };
+
+    private static MasteryEvidenceSummary SummarizeRubricEvidence(IReadOnlyCollection<LearningEvidence> eligible)
     {
-        var eligible = IndependentRubricEvidence(observations);
         var understanding = eligible.Count(e => e.Content!.StructuredRubric!.Kind == ExerciseEvidenceKind.Understanding) >= 2;
         var application = eligible.Any(e => e.Content!.StructuredRubric!.Kind == ExerciseEvidenceKind.Application);
         var retention = eligible.Any(review => IsDelayedRetrieval(eligible, review));
@@ -112,15 +150,16 @@ public sealed record LearnerSkillState(SkillMastery Mastery, int Answers, int Po
     }
 
     private static LearningEvidence[] IndependentRubricEvidence(IEnumerable<LearningEvidence> observations) => observations
+        .Where(e => e.RubricEvidence is not null)
+        .OrderBy(e => e.ObservedAt).ThenBy(e => e.LessonId)
+        .DistinctBy(e => e.RubricEvidence!.QuestionFingerprint, StringComparer.Ordinal)
         .Where(e => e.EffectiveCorrect && e.Assistance == AnswerAssistance.Independent &&
             e.EffectiveAssessmentStatus != AnswerAssessmentStatus.Conflict &&
             e.RubricEvidence is { Evaluation.OperationId: not null } && e.Content?.StructuredRubric is not null)
-        .OrderBy(e => e.ObservedAt)
-        .DistinctBy(e => e.RubricEvidence!.QuestionFingerprint, StringComparer.Ordinal)
         .DistinctBy(e => NormalizedTextAnswerCheck.Normalize(e.Answer), StringComparer.OrdinalIgnoreCase)
         .ToArray();
 
-    private static bool IsDelayedRetrieval(LearningEvidence[] eligible, LearningEvidence review) => review.IsReview &&
+    private static bool IsDelayedRetrieval(IReadOnlyCollection<LearningEvidence> eligible, LearningEvidence review) => review.IsReview &&
         review.Content!.StructuredRubric!.Kind == ExerciseEvidenceKind.Retrieval &&
         eligible.Any(earlier => !earlier.IsReview && review.ObservedAt - earlier.ObservedAt >= TimeSpan.FromDays(1));
 }
