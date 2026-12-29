@@ -81,3 +81,14 @@ Binding concerns committed reply intent, not verified delivery or reading.
 BR-02 second provider assessment remains correlated. Preserve stage strings for replay,
 label provenance in Telegram. AppealVerifies passed all 3 hosted variants including
 raw command, natural with and without details, rollback, replay, owner and version checks.
+
+02954b6 review checked source ordering, version, user, rollback and payload scope. No material findings.
+
+## M03 - Completed
+
+BD-02 hosted QuestionAndFormatChange failed on absent theory then passed with the
+changed material preceding the question. Same theory stays suppressed. Existing
+domain replacement copies scope and finishes the old question after generation.
+AdaptiveTeachingTests passed 26. BR-05 measured 2 normalized duplicates detected,
+one paraphrase undetected, one distinct accepted. Do not equate semantic similarity
+with identity. Expert paraphrase checks remain external.

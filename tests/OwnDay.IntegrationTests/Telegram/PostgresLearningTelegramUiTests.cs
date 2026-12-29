@@ -186,6 +186,14 @@ public sealed partial class PostgresLearningProviderTests
             await SendChoiceTextAsync(client, 5, "можно короткий ответ?");
             await DrainChoiceRequestsAsync(host.Services, 1);
             Assert.Contains(question, (await LearningMessageAsync(5)).Text);
+            await using (var published = Open())
+            {
+                var replacement = await published.Set<Lesson>().SingleAsync(item => item.Status == LessonStatus.AwaitingAnswer);
+                var messages = await published.TelegramOutboxMessages
+                    .Where(reply => published.Set<LearningRequest>().Any(request => request.SourceUpdateId == 5 && request.Id == reply.LearningRequestId))
+                    .OrderBy(reply => reply.ReplyOrdinal).Select(reply => reply.Text).ToListAsync();
+                Assert.Contains(messages.Take(messages.Count - 1), text => text.Contains(replacement.Theory, StringComparison.Ordinal));
+            }
             await PostChoiceCallbackAsync(client, 6, oldKeyboard[0].CallbackData!);
             await DrainChoiceRequestsAsync(host.Services, 1);
             Assert.Contains("кнопка устарела", (await LearningMessageAsync(6)).Text);

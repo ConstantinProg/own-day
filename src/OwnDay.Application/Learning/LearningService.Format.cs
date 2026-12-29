@@ -64,6 +64,6 @@ public sealed partial class LearningService
             practice.ReplacePracticeLesson(active, replacement);
         if (curriculum is not null) await curriculum.FlushAsync(token);
         store.Add(replacement);
-        return Material(replacement) with { IncludeTheory = false };
+        return Material(replacement) with { IncludeTheory = !string.Equals(active.Theory, replacement.Theory, StringComparison.Ordinal) };
     }
 }

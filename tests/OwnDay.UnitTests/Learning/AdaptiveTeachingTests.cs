@@ -10,6 +10,17 @@ public sealed class AdaptiveTeachingTests
     private static readonly CurriculumTopic[] _topics = [new("a", "Basics", []), new("b", "Advanced", ["a"]), new("c", "Other", [])];
 
     [Theory]
+    [InlineData("  explain   the sign. ", true)]
+    [InlineData("Explain the sign.", true)]
+    [InlineData("Why is it negative?", false)]
+    [InlineData("Compute the sum.", false)]
+    public void FingerprintQuestion_QuestionPairs_IdentifiesOnlyNormalizedDuplicates(string candidate, bool duplicate)
+    {
+        Assert.Equal(duplicate, RubricEvidence.FingerprintQuestion("Explain the sign.") ==
+            RubricEvidence.FingerprintQuestion(candidate));
+    }
+
+    [Theory]
     [InlineData("Delete")]
     [InlineData("0")]
     [InlineData("99")]
